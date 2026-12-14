@@ -34,15 +34,15 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         lastAdapter = adapter;
         items.add(UItem.asHeader("Плагины и интерфейс"));
-        items.add(SettingCell.Factory.of(ID_PLUGINS, 0xFFF09F1B, 0xFFE18A11, R.drawable.settings_features, "Плагины (.pgplug)", "Открыть"));
-        items.add(SettingCell.Factory.of(ID_SNOW, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_chat, "Снег в интерфейсе", PrivateGramPlugins.isSnowEnabled() ? "Вкл" : "Выкл"));
-        items.add(SettingCell.Factory.of(ID_ICONS, 0xFF55CA47, 0xFF27B434, R.drawable.settings_account, "Иконка приложения", "AyuGram / PrivateGram"));
-        items.add(SettingCell.Factory.of(ID_CARD_STYLE, 0xFF75A5E8, 0xFF5887CE, R.drawable.settings_gram_24, "Стиль карточки Gram", "Выбрать"));
+        items.add(SettingsActivity.SettingCell.Factory.of(ID_PLUGINS, 0xFFF09F1B, 0xFFE18A11, R.drawable.settings_features, "Плагины (.pgplug)", "Открыть"));
+        items.add(SettingsActivity.SettingCell.Factory.of(ID_SNOW, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_chat, "Снег в интерфейсе", PrivateGramPlugins.isSnowEnabled() ? "Вкл" : "Выкл"));
+        items.add(SettingsActivity.SettingCell.Factory.of(ID_ICONS, 0xFF55CA47, 0xFF27B434, R.drawable.settings_account, "Иконка приложения", "AyuGram / PrivateGram"));
+        items.add(SettingsActivity.SettingCell.Factory.of(ID_CARD_STYLE, 0xFF75A5E8, 0xFF5887CE, R.drawable.settings_gram_24, "Стиль карточки Gram", "Выбрать"));
 
         items.add(UItem.asShadow(null));
         items.add(UItem.asHeader("PrivateGram"));
-        items.add(SettingCell.Factory.of(ID_SUPPORT, 0xFF1EA362, 0xFF0B8548, R.drawable.settings_ask, "Поддержка", "@vederl"));
-        items.add(SettingCell.Factory.of(ID_CHANNEL, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_channel, "Telegram канал", "@privategram_officiall"));
+        items.add(SettingsActivity.SettingCell.Factory.of(ID_SUPPORT, 0xFF1EA362, 0xFF0B8548, R.drawable.settings_ask, "Поддержка", "@vederl"));
+        items.add(SettingsActivity.SettingCell.Factory.of(ID_CHANNEL, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_channel, "Telegram канал", "@privategram_officiall"));
         items.add(UItem.asShadow("PrivateGram • Плагины (.pgplug) и кастомизация"));
     }
 
