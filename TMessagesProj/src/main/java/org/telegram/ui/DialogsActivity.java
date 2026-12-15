@@ -14518,7 +14518,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.setBackButtonDrawable(oldMode ? new MenuDrawable() : null);
             actionBar.getTitlesContainer().setTranslationX(hasMainTabs ? dp(4) : 0);
         }
-        checkUi_floatingButton();
+        updateFloatingButtonOffset();
     }
 
 }

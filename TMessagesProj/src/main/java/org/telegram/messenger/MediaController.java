@@ -2921,6 +2921,32 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         return playMessage(current);
     }
 
+    public boolean setOrderedPlaylist(ArrayList<MessageObject> ordered, MessageObject current) {
+        if (ordered == null || ordered.isEmpty() || current == null) {
+            return false;
+        }
+        forceLoopCurrentPlaylist = false;
+        playlistMergeDialogId = 0;
+        playMusicAgain = !playlist.isEmpty();
+        clearPlaylist();
+        playlistGlobalSearchParams = null;
+        for (int a = ordered.size() - 1; a >= 0; a--) {
+            MessageObject messageObject = ordered.get(a);
+            playlist.add(messageObject);
+            playlistMap.put(messageObject.getId(), messageObject);
+        }
+        currentPlaylistNum = playlist.indexOf(current);
+        if (currentPlaylistNum == -1) {
+            currentPlaylistNum = playlist.size();
+            playlist.add(current);
+            playlistMap.put(current.getId(), current);
+        }
+        if (SharedConfig.shuffleMusic) {
+            buildShuffledPlayList();
+        }
+        return playMessage(current);
+    }
+
     private void sortPlaylist() {
         Collections.sort(playlist, (o1, o2) -> {
             int mid1 = o1.getId();

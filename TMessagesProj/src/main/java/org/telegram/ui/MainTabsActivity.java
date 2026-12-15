@@ -275,9 +275,25 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onResume() {
         super.onResume();
+        if (PrivateGramSettingsActivity.isOldTelegramUi() && viewPager != null && viewPager.getCurrentPosition() != POSITION_CHATS) {
+            viewPager.scrollToPosition(POSITION_CHATS);
+        }
+        if (dialogsActivity != null) {
+            dialogsActivity.applyUiMode();
+        }
+        checkUi_tabsPosition();
+        checkUi_fadeView();
         blur3_updateColors();
         checkContactsTabBadge();
         checkUnreadCount(true);
+        if (tabsView != null && musicTab != null) {
+            final boolean music = org.telegram.margelet.MargyMusic.musicTab();
+            tabsView.setViewVisible(musicTab, music, true);
+            if (!music && viewPager != null && viewPager.getCurrentPosition() == POSITION_MUSIC) {
+                selectTab(POSITION_CHATS, false);
+                viewPager.scrollToPosition(POSITION_CHATS);
+            }
+        }
 
         showAccountChangeHint();
     }
@@ -1160,36 +1176,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setEnabled(factor > 1);
         tabsView.setAlpha(factor);
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        if (PrivateGramSettingsActivity.isOldTelegramUi() && viewPager != null && viewPager.getCurrentPosition() != POSITION_CHATS) {
-            viewPager.setCurrentPosition(POSITION_CHATS);
-        }
-        if (dialogsActivity != null) {
-            dialogsActivity.applyUiMode();
-        }
-        checkUi_tabsPosition();
-        checkUi_fadeView();
-        if (tabs != null) {
-            final boolean m3 = org.telegram.margelet.MargyYou.on();
-            for (GlassTabView tabView : tabs) {
-                tabView.setMaterialPill(m3);
-                tabView.updateColorsLottie();
-            }
-            if (musicTab != null) {
-                final boolean music = org.telegram.margelet.MargyMusic.musicTab();
-                tabsView.setViewVisible(musicTab, music, false);
-                musicTab.setMaterialPill(m3);
-                musicTab.updateColorsLottie();
-                if (!music && viewPager != null && viewPager.getCurrentPosition() == POSITION_MUSIC) {
-                    selectTab(POSITION_CHATS, false);
-                    viewPager.scrollToPosition(POSITION_CHATS);
-                }
-            }
-        }
     }
 
     private void checkUi_callTabVisible(boolean callTabsVisible, boolean animated) {
