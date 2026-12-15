@@ -76,17 +76,4 @@
     <string name="MargeletPluginPermUi">add its own screens</string>
     <string name="MargeletPluginStopHint">It will not start again. One already running lives until restart.</string>
     <string name="MargeletPluginReplacedRestart">The new files are in place, but the version already running stays in memory — there is no way to unload it. Restart to pick up the new code.</string>
-    <string name="MargyHooksBrokeShort">Last launch crashed, hooks are off</string>
-    <string name="MargyPluginsMasterShort">Hooks included. Install only what you trust</string>
-    <string name="MargyPluginsOffRestart">Plugins are off. The ones already running keep going until a restart.</string>
-    <string name="MargyPluginsWarnAll">A plugin sees your chats, can write as you and change the app itself. Install only what you trust.\n\nThe app will restart.</string>
-    <string name="MargyPluginAbout">About</string>
-    <string name="MargyPluginAsks">Permissions</string>
-    <string name="MargyPluginCode">Code</string>
-    <string name="MargyPluginHooks">Changes the app\'s own methods</string>
-    <string name="MargyPluginLess">Collapse</string>
-    <string name="MargyPluginMore">Show all</string>
-    <string name="MargyPluginSame">Already installed, same version %1$s</string>
-    <string name="MargyPluginUpdate">Update: %1$s → %2$s</string>
-    <string name="MargyPluginWarn">Permissions are what the author says, the app does not check them. The code is open, you can read it.</string>
 </resources>

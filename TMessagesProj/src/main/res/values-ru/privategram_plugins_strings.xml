@@ -76,17 +76,4 @@
     <string name="MargeletPluginPermUi">добавлять своё в интерфейс</string>
     <string name="MargeletPluginStopHint">Больше не запустится. Уже запущенный доживёт до перезапуска.</string>
     <string name="MargeletPluginReplacedRestart">Новые файлы на месте, но работающая версия осталась в памяти — выгрузить её нечем. Перезапустите, чтобы заработал новый код.</string>
-    <string name="MargyHooksBrokeShort">Прошлый запуск упал, хуки выключены</string>
-    <string name="MargyPluginsMasterShort">Вместе с хуками. Ставьте только проверенные</string>
-    <string name="MargyPluginsOffRestart">Плагины выключены. Уже запущенные доработают до перезапуска.</string>
-    <string name="MargyPluginsWarnAll">Плагин видит переписку, может писать от вашего имени и менять само приложение. Ставьте только то, чему доверяете.\n\nПриложение перезапустится.</string>
-    <string name="MargyPluginAbout">Описание</string>
-    <string name="MargyPluginAsks">Что разрешено</string>
-    <string name="MargyPluginCode">Код</string>
-    <string name="MargyPluginHooks">Меняет методы самого приложения</string>
-    <string name="MargyPluginLess">Свернуть</string>
-    <string name="MargyPluginMore">Показать полностью</string>
-    <string name="MargyPluginSame">Уже стоит, та же версия %1$s</string>
-    <string name="MargyPluginUpdate">Обновление: %1$s → %2$s</string>
-    <string name="MargyPluginWarn">Разрешения пишет автор, приложение их не проверяет. Код открыт, его можно прочитать.</string>
 </resources>
