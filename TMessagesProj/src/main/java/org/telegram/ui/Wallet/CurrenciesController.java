@@ -126,14 +126,16 @@ public class CurrenciesController {
             if (loadingCurrencyRates) return null;
             loadingCurrencyRates = true;
             ConnectionsManager.getInstance(currentAccount).sendRequestTyped(new TL_wallet.getCurrencyRates(), AndroidUtilities::runOnUIThread, (rates, err) -> {
+                final TL_wallet.currencyRates resolvedRates = (err != null || rates == null || rates.rates == null || rates.rates.isEmpty())
+                        ? buildFallbackCurrencyRates()
+                        : rates;
                 if (err != null) {
-                    FileLog.d("[gram-wallet] failed to load currency rates: " + err.text);
-                    return;
+                    FileLog.d("[gram-wallet] failed to load currency rates: " + err.text + ", using defaults");
                 }
                 Utilities.stageQueue.postRunnable(() -> {
-                    BillingUtilities.fillTitles(rates);
+                    BillingUtilities.fillTitles(resolvedRates);
                     AndroidUtilities.runOnUIThread(() -> {
-                        currencyRates = rates;
+                        currencyRates = resolvedRates;
                         loadingCurrencyRates = false;
                         wallet.notifyUpdate();
                     });
@@ -295,6 +297,20 @@ public class CurrenciesController {
             }
         } catch (IllegalArgumentException ignore) {
         }
+    }
+
+    private static TL_wallet.currencyRates buildFallbackCurrencyRates() {
+        final TL_wallet.currencyRates res = new TL_wallet.currencyRates();
+        res.rates = new ArrayList<>();
+        final String[] codes = {"USD", "EUR", "RUB", "GBP", "UAH", "KZT", "TRY", "BYN", "AED", "CNY"};
+        final double[] vals = {5.40, 5.00, 520.0, 4.25, 225.0, 2650.0, 185.0, 17.5, 19.8, 39.2};
+        for (int i = 0; i < codes.length; i++) {
+            final TL_wallet.currencyRate r = new TL_wallet.currencyRate();
+            r.currency = codes[i];
+            r.rate = vals[i];
+            res.rates.add(r);
+        }
+        return res;
     }
 
 }

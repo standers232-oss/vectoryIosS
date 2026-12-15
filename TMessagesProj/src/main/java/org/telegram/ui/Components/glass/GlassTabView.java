@@ -166,7 +166,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
         pill = on;
         if (!on) {
-            imageView.setLayoutParams(LayoutHelper.createFrame(44, 44, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, -6, 0, 0));
+            imageView.setLayoutParams(LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 4, 0, 0));
             imageView.setTranslationX(0);
             if (backupImageView != null) {
                 backupImageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 5, 0, 0));
@@ -176,6 +176,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             textView.setGravity(Gravity.CENTER);
             textView.setTranslationX(0);
             textView.setAlpha(1f);
+            colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
+            colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
+            colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
             checkVisualWidth();
             updateColors();
             invalidate();

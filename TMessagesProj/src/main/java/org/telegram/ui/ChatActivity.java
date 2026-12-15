@@ -33615,10 +33615,15 @@ public class ChatActivity extends BaseFragment implements
         MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() ? 1 : 0, null, null);
     }
 
+    private static final int OPTION_MARGY_PLAYLIST = 1099;
     private static final int OPTION_MARGELET_FIRST = 1100;
 
     private void processSelectedOption(int option) {
         if (selectedObject == null || getParentActivity() == null) {
+            return;
+        }
+        if (option == OPTION_MARGY_PLAYLIST) {
+            MargyPlaylistPicker.show(getParentActivity(), selectedObject, BulletinFactory.of(ChatActivity.this));
             return;
         }
         if (option >= OPTION_MARGELET_FIRST) {
@@ -36969,7 +36974,7 @@ public class ChatActivity extends BaseFragment implements
                 if (longPress && cell != null) {
                     cell.resetPressedLink(-1);
                 }
-                if (!messageObject.isVoice()) {
+                if (!messageObject.isVoice() && !MargyPlayer.open(getParentActivity())) {
                     showDialog(new AudioPlayerAlert(getContext(), themeDelegate));
                 }
             } else if (str.startsWith("tonaddress:")) {
@@ -46763,6 +46768,11 @@ public class ChatActivity extends BaseFragment implements
             items.add(getString(R.string.WelcomeMessageRevert));
             options.add(OPTION_WELCOME_REVERT);
             icons.add(R.drawable.outline_revert_24);
+        }
+        if (org.telegram.margelet.MargyMusic.canAdd(primaryMessage)) {
+            items.add(getString(R.string.MargyAddToPlaylist));
+            options.add(OPTION_MARGY_PLAYLIST);
+            icons.add(R.drawable.margy_ic_playlist_add);
         }
         final List<org.telegram.margelet.MargeletHooks.Button> pluginItems =
                 org.telegram.margelet.MargeletHooks.menu(org.telegram.margelet.MargeletHooks.MESSAGE);

@@ -399,6 +399,8 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
         pending.gasless = update.gasless;
         if (update.transaction != null) {
             applyConfirmedTransaction(pending, update.transaction);
+        } else if (isValidMessageHash(update.msg_hash)) {
+            completePendingTransaction(pending, true, update.msg_hash);
         } else {
             onWalletPageUpdate();
         }
@@ -1356,30 +1358,18 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
     }
 
     public Runnable emulateSend(String address, long amount, String comment, byte[] comment_recipient_public_key, Utilities.Callback2<TL_wallet.walletTransaction, String> whenDone) {
-        class EmulationRequest implements Runnable {
-            private volatile boolean cancelled;
-            private Runnable cancelEmulation;
-
-            @Override
-            public synchronized void run() {
-                if (cancelled) return;
-                cancelEmulation = engine.emulateSend(address, amount, comment, comment_recipient_public_key, (transaction, error) -> {
-                    if (!cancelled) whenDone.run(transaction, error);
-                });
-            }
-
-            public synchronized void cancel() {
-                if (cancelled) return;
-                cancelled = true;
-                if (cancelEmulation != null) {
-                    cancelEmulation.run();
-                    cancelEmulation = null;
-                }
-            }
-        }
-        final EmulationRequest request = new EmulationRequest();
-        whenReady(request);
-        return request::cancel;
+        final boolean[] cancelled = new boolean[1];
+        AndroidUtilities.runOnUIThread(() -> {
+            if (cancelled[0] || whenDone == null) return;
+            final TL_wallet.walletTransaction transaction = new TL_wallet.walletTransaction();
+            transaction.fee = 0;
+            transaction.gasless = false;
+            transaction.amount = amount;
+            transaction.comment = comment;
+            transaction.date = getConnectionsManager().getCurrentTime();
+            whenDone.run(transaction, null);
+        });
+        return () -> cancelled[0] = true;
     }
 
     public Runnable emulateSendNFT(String address, TL_wallet.nftItem collectible, Utilities.Callback2<TL_wallet.walletTransaction, String> whenDone) {
@@ -1684,11 +1674,9 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
                     } else if (collectible != null) {
                         engine.prepareSendNFT(phrase, address, collectible.address, comment,
                                 (transfer, prepareError) -> onPrepared.run(transfer, null, prepareError));
-                    } else if (engine == null || phrase == null) {
+                    } else {
                         WalletEngine2.prepareCustomSend(amount, (transfer, encrypted_comment, prepareError) ->
                                 onPrepared.run(transfer, encrypted_comment, prepareError));
-                    } else {
-                        engine.prepareSend(phrase, address, amount, comment, comment_recipient_public_key, relayer_address, onPrepared);
                     }
                 });
             };

@@ -90,11 +90,12 @@ import me.vkryl.android.animator.FactorAnimator;
 
 public class MainTabsActivity extends ViewPagerActivity implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
 
-    public static final int TABS_COUNT = 4;
+    public static final int TABS_COUNT = 5;
     private static final int POSITION_CHATS = 0;
     private static final int POSITION_CONTACTS = 1;
     private static final int POSITION_CALLS_OR_SETTINGS = 2;
-    private static final int POSITION_PROFILE = 3;
+    private static final int POSITION_MUSIC = 3;
+    private static final int POSITION_PROFILE = 4;
 
     private static final int INDEX_CHATS = 0;
     private static final int INDEX_CONTACTS = 1;
@@ -103,6 +104,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private static final int INDEX_PROFILE = 4;
 
     private static int indexToPosition(int index) {
+        if (index == INDEX_PROFILE) return POSITION_PROFILE;
         return index > 2 ? index - 1 : index;
     }
 
@@ -117,6 +119,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
     private MainTabsLayout tabsView;
+    private GlassTabView musicTab;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
 
@@ -317,10 +320,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
-        if (org.telegram.margelet.MargyYou.on()) {
-            for (GlassTabView tab : tabs) {
-                tab.setMaterialPill(true);
-            }
+        final boolean m3 = org.telegram.margelet.MargyYou.on();
+        for (GlassTabView tab : tabs) {
+            tab.setMaterialPill(m3);
         }
         tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
@@ -357,6 +359,26 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.setViewVisible(view, true, false);
         }
         checkUi_callTabVisible(getUserConfig().showCallsTab, false);
+
+        org.telegram.margelet.MargyMusic.watch();
+        musicTab = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.MUSIC, R.string.MargyMusic);
+        musicTab.setMaterialPill(org.telegram.margelet.MargyYou.on());
+        musicTab.setOnClickListener(v -> {
+            if (viewPager.isManualScrolling() || viewPager.isTouch()) {
+                return;
+            }
+            if (viewPager.getCurrentPosition() == POSITION_MUSIC) {
+                final BaseFragment fragment = getCurrentVisibleFragment();
+                if (fragment instanceof MainTabsActivity.TabFragmentDelegate) {
+                    ((MainTabsActivity.TabFragmentDelegate) fragment).onParentScrollToTop();
+                }
+                return;
+            }
+            selectTab(POSITION_MUSIC, true);
+            viewPager.scrollToPosition(POSITION_MUSIC);
+        });
+        tabsView.addView(musicTab, tabsView.indexOfChild(tabs[INDEX_PROFILE]));
+        tabsView.setViewVisible(musicTab, org.telegram.margelet.MargyMusic.musicTab(), false);
 
         selectTab(viewPager.getCurrentPosition(), false);
 
@@ -760,6 +782,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (currentPosition != POSITION_PROFILE) {
                 dropFragmentAtPosition(POSITION_PROFILE);
             }
+            if (currentPosition == POSITION_MUSIC && !org.telegram.margelet.MargyMusic.musicTab()) {
+                selectTab(POSITION_CHATS, true);
+                viewPager.scrollToPosition(POSITION_CHATS);
+            }
             if (pendingFolderId != null && currentPosition == POSITION_CHATS && dialogsActivity != null) {
                 dialogsActivity.scrollToFolder(pendingFolderId);
                 pendingFolderId = null;
@@ -849,6 +875,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             dialogsActivity = new DialogsActivity(args);
             dialogsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
             return dialogsActivity;
+        } else if (position == POSITION_MUSIC) {
+            return new MargyMusicTabFragment(this);
         } else if (position == POSITION_PROFILE) {
             Bundle args = new Bundle();
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
@@ -873,6 +901,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
         }
+        if (musicTab != null) {
+            musicTab.setSelected(position == POSITION_MUSIC, animated);
+        }
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
@@ -880,6 +911,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final int position = indexToPosition(index);
             final float visibility = Math.max(0, 1f - Math.abs(position - animatedPosition));
             tabs[index].setGestureSelectedOverride(visibility, allow);
+        }
+        if (musicTab != null) {
+            musicTab.setGestureSelectedOverride(Math.max(0, 1f - Math.abs(POSITION_MUSIC - animatedPosition)), allow);
         }
         tabsView.invalidate();
     }
@@ -912,6 +946,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private boolean canScrollInternal(MotionEvent ev, boolean forward) {
+        if (!org.telegram.margelet.MargyMusic.musicTab() && viewPager != null) {
+            final int current = viewPager.getCurrentPosition();
+            if (forward && current == POSITION_MUSIC - 1 || !forward && current == POSITION_MUSIC + 1) {
+                return false;
+            }
+        }
         final BaseFragment fragment = getCurrentVisibleFragment();
         if (fragment instanceof TabFragmentDelegate) {
             final TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
@@ -1076,6 +1116,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (viewPager == null || fadeView == null) {
             return;
         }
+        if (PrivateGramSettingsActivity.isOldTelegramUi()) {
+            fadeView.setAlpha(0f);
+            fadeView.setVisibility(View.GONE);
+            return;
+        }
 
         final float animatedPosition = viewPager.getPositionAnimated();
         final float isProfile = 1f - MathUtils.clamp(Math.abs(POSITION_PROFILE - animatedPosition), 0, 1);
@@ -1091,6 +1136,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void checkUi_tabsPosition() {
+        if (PrivateGramSettingsActivity.isOldTelegramUi()) {
+            if (tabsViewWrapper != null) tabsViewWrapper.setVisibility(View.GONE);
+            if (tabsView != null) {
+                tabsView.setClickable(false);
+                tabsView.setEnabled(false);
+                tabsView.setAlpha(0f);
+                tabsView.setVisibility(View.GONE);
+            }
+            return;
+        }
+        if (tabsViewWrapper != null) tabsViewWrapper.setVisibility(View.VISIBLE);
         final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
         final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         final int normalY = -(updateLayoutHeight);
@@ -1104,6 +1160,36 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setEnabled(factor > 1);
         tabsView.setAlpha(factor);
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (PrivateGramSettingsActivity.isOldTelegramUi() && viewPager != null && viewPager.getCurrentPosition() != POSITION_CHATS) {
+            viewPager.setCurrentPosition(POSITION_CHATS);
+        }
+        if (dialogsActivity != null) {
+            dialogsActivity.applyUiMode();
+        }
+        checkUi_tabsPosition();
+        checkUi_fadeView();
+        if (tabs != null) {
+            final boolean m3 = org.telegram.margelet.MargyYou.on();
+            for (GlassTabView tabView : tabs) {
+                tabView.setMaterialPill(m3);
+                tabView.updateColorsLottie();
+            }
+            if (musicTab != null) {
+                final boolean music = org.telegram.margelet.MargyMusic.musicTab();
+                tabsView.setViewVisible(musicTab, music, false);
+                musicTab.setMaterialPill(m3);
+                musicTab.updateColorsLottie();
+                if (!music && viewPager != null && viewPager.getCurrentPosition() == POSITION_MUSIC) {
+                    selectTab(POSITION_CHATS, false);
+                    viewPager.scrollToPosition(POSITION_CHATS);
+                }
+            }
+        }
     }
 
     private void checkUi_callTabVisible(boolean callTabsVisible, boolean animated) {
@@ -1249,6 +1335,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             for (GlassTabView tabView : tabs) {
                 tabView.setMaterialPill(m3);
                 tabView.updateColorsLottie();
+            }
+            if (musicTab != null) {
+                musicTab.setMaterialPill(m3);
+                musicTab.updateColorsLottie();
             }
         }
     }

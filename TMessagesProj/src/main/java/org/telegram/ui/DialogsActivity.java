@@ -2869,7 +2869,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             allowBots = arguments.getBoolean("allowBots", true);
             closeFragment = arguments.getBoolean("closeFragment", true);
             allowGlobalSearch = arguments.getBoolean("allowGlobalSearch", true);
-            hasMainTabs = arguments.getBoolean("hasMainTabs", false);
+            hasMainTabs = !PrivateGramSettingsActivity.isOldTelegramUi() && arguments.getBoolean("hasMainTabs", false);
 
             byte[] requestPeerTypeBytes = arguments.getByteArray("requestPeerType");
             if (requestPeerTypeBytes != null) {
@@ -3499,6 +3499,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             if (searchString != null || folderId != 0 || communityId != 0) {
                 actionBar.setBackButtonDrawable(backDrawable = new BackDrawable(false));
+            } else if (PrivateGramSettingsActivity.isOldTelegramUi() && !onlySelect) {
+                actionBar.setBackButtonDrawable(new MenuDrawable());
             }
             if (folderId != 0) {
                 actionBar.setTitle(getString(R.string.ArchivedChats));
@@ -3892,6 +3894,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         }
                     } else if (onlySelect || folderId != 0 || communityId != 0) {
                         finishFragment();
+                    } else if (PrivateGramSettingsActivity.isOldTelegramUi()) {
+                        showItemOptions();
                     }
                 } else if (id == 1) {
                     if (getParentActivity() == null) {
@@ -7037,7 +7041,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         if (!onlySelect && folderId == 0 && communityId == 0) {
             getMediaDataController().checkStickers(MediaDataController.TYPE_EMOJI);
-            PrivateGramWelcome.maybeShow(this);
+            applyUiMode();
         }
         if (searchViewPager != null) {
             searchViewPager.onResume();
@@ -13806,7 +13810,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
-        if (getUserConfig().showCallsTab) {
+        if (getUserConfig().showCallsTab || PrivateGramSettingsActivity.isOldTelegramUi()) {
+            if (PrivateGramSettingsActivity.isOldTelegramUi()) {
+                io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
+                    Bundle args = new Bundle();
+                    args.putBoolean("needPhonebook", true);
+                    presentFragment(new ContactsActivity(args));
+                });
+                io.add(R.drawable.msg_calls, getString(R.string.Calls), () -> {
+                    presentFragment(new CallLogActivity());
+                });
+                io.add(R.drawable.margy_ic_library_music, LocaleController.getString(R.string.MargyMusic), () -> {
+                    presentFragment(new MargyMusicActivity());
+                });
+            }
             io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
                 presentFragment(new SettingsActivity());
             });
@@ -14489,6 +14506,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         o.show();
 
         return true;
+    }
+
+    public void applyUiMode() {
+        final boolean oldMode = PrivateGramSettingsActivity.isOldTelegramUi();
+        final boolean rawMainTabs = getArguments() != null && getArguments().getBoolean("hasMainTabs", false);
+        hasMainTabs = !oldMode && rawMainTabs;
+        additionNavigationBarHeight = hasMainTabs ? dp(MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
+        additionFloatingButtonOffset = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
+        if (actionBar != null && !onlySelect && folderId == 0 && communityId == 0 && searchString == null) {
+            actionBar.setBackButtonDrawable(oldMode ? new MenuDrawable() : null);
+            actionBar.getTitlesContainer().setTranslationX(hasMainTabs ? dp(4) : 0);
+        }
+        checkUi_floatingButton();
     }
 
 }

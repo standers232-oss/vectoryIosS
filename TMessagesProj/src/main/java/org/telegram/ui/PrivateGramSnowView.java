@@ -13,7 +13,7 @@ import java.util.Random;
 
 public class PrivateGramSnowView extends View {
 
-    private static final int FLAKE_COUNT = 42;
+    private static final int FLAKE_COUNT = 38;
     private static PrivateGramSnowView instance;
 
     private final float[] x = new float[FLAKE_COUNT];
@@ -21,9 +21,10 @@ public class PrivateGramSnowView extends View {
     private final float[] r = new float[FLAKE_COUNT];
     private final float[] speedY = new float[FLAKE_COUNT];
     private final float[] speedX = new float[FLAKE_COUNT];
+    private final float[] angle = new float[FLAKE_COUNT];
+    private final float[] rotSpeed = new float[FLAKE_COUNT];
     private final int[] alpha = new int[FLAKE_COUNT];
-    private final boolean[] star = new boolean[FLAKE_COUNT];
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint flakePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Random rnd = new Random();
     private boolean initialized;
@@ -34,8 +35,10 @@ public class PrivateGramSnowView extends View {
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        paint.setStyle(Paint.Style.FILL);
-        glowPaint.setStyle(Paint.Style.FILL);
+        flakePaint.setStyle(Paint.Style.STROKE);
+        flakePaint.setStrokeCap(Paint.Cap.ROUND);
+        glowPaint.setStyle(Paint.Style.STROKE);
+        glowPaint.setStrokeCap(Paint.Cap.ROUND);
         updateVisibility();
     }
 
@@ -58,11 +61,12 @@ public class PrivateGramSnowView extends View {
         for (int i = 0; i < FLAKE_COUNT; i++) {
             x[i] = rnd.nextFloat() * w;
             y[i] = rnd.nextFloat() * h;
-            r[i] = (1.3f + rnd.nextFloat() * 2.1f) * density;
-            speedY[i] = (0.42f + rnd.nextFloat() * 0.95f) * density;
+            r[i] = (3.4f + rnd.nextFloat() * 4.2f) * density;
+            speedY[i] = (0.45f + rnd.nextFloat() * 0.90f) * density;
             speedX[i] = (-0.28f + rnd.nextFloat() * 0.56f) * density;
-            alpha[i] = 75 + rnd.nextInt(55);
-            star[i] = (i % 4 == 0);
+            angle[i] = rnd.nextFloat() * 360f;
+            rotSpeed[i] = -0.7f + rnd.nextFloat() * 1.4f;
+            alpha[i] = 72 + rnd.nextInt(58);
         }
         initialized = true;
     }
@@ -76,6 +80,21 @@ public class PrivateGramSnowView extends View {
         }
     }
 
+    private void drawCrystalSnowflake(Canvas canvas, float cx, float cy, float radius, float rotDeg, Paint p) {
+        canvas.save();
+        canvas.translate(cx, cy);
+        canvas.rotate(rotDeg);
+        float branchStart = radius * 0.52f;
+        float branchLen = radius * 0.34f;
+        for (int k = 0; k < 6; k++) {
+            canvas.drawLine(0, 0, 0, -radius, p);
+            canvas.drawLine(0, -branchStart, -branchLen * 0.72f, -(branchStart + branchLen * 0.72f), p);
+            canvas.drawLine(0, -branchStart, branchLen * 0.72f, -(branchStart + branchLen * 0.72f), p);
+            canvas.rotate(60f);
+        }
+        canvas.restore();
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         if (getVisibility() != VISIBLE) return;
@@ -86,31 +105,27 @@ public class PrivateGramSnowView extends View {
             initFlakes(w, h);
         }
 
+        float density = getResources().getDisplayMetrics().density;
         boolean light = isLightBackground();
         int baseColor = light ? 0xFF5FA3F5 : 0xFFEAF3FF;
         int glowColor = light ? 0xFF2B7CE6 : 0xFF9AC8FF;
-        paint.setColor(baseColor);
+        flakePaint.setColor(baseColor);
         glowPaint.setColor(glowColor);
-        glowPaint.setStrokeWidth(Math.max(1.2f, getResources().getDisplayMetrics().density * 0.9f));
 
         for (int i = 0; i < FLAKE_COUNT; i++) {
-            int a = light ? Math.min(155, alpha[i] + 25) : alpha[i];
-            glowPaint.setAlpha(a / 3);
-            canvas.drawCircle(x[i], y[i], r[i] * 1.85f, glowPaint);
+            int a = light ? Math.min(150, alpha[i] + 24) : alpha[i];
+            float stroke = Math.max(0.95f * density, r[i] * 0.14f);
+            glowPaint.setStrokeWidth(stroke * 2.1f);
+            glowPaint.setAlpha(a / 4);
+            drawCrystalSnowflake(canvas, x[i], y[i], r[i], angle[i], glowPaint);
 
-            paint.setAlpha(a);
-            if (star[i]) {
-                float arm = r[i] * 1.45f;
-                paint.setStrokeWidth(Math.max(1f, r[i] * 0.45f));
-                canvas.drawLine(x[i] - arm, y[i], x[i] + arm, y[i], paint);
-                canvas.drawLine(x[i], y[i] - arm, x[i], y[i] + arm, paint);
-                canvas.drawCircle(x[i], y[i], r[i] * 0.55f, paint);
-            } else {
-                canvas.drawCircle(x[i], y[i], r[i], paint);
-            }
+            flakePaint.setStrokeWidth(stroke);
+            flakePaint.setAlpha(a);
+            drawCrystalSnowflake(canvas, x[i], y[i], r[i], angle[i], flakePaint);
 
             y[i] += speedY[i];
             x[i] += speedX[i];
+            angle[i] = (angle[i] + rotSpeed[i]) % 360f;
             if (y[i] > h + r[i] * 2) {
                 y[i] = -r[i] * 2;
                 x[i] = rnd.nextFloat() * w;

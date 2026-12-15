@@ -1464,9 +1464,15 @@ public class LocaleController {
     }
 
     private String getStringInternal(String key, String fallback, int res) {
-        final String value = getStringV2(key, res, fallback);
+        String value = getStringV2(key, res, fallback);
+        if (value == null && res != 0) {
+            try {
+                value = ApplicationLoader.applicationContext.getString(res);
+            } catch (Exception ignored) {
+            }
+        }
         if (value == null) {
-            return "LOC_ERR:" + key;
+            return "LOC_ERR:" + (key != null ? key : res);
         }
         return value;
     }
@@ -1646,9 +1652,15 @@ public class LocaleController {
 
     private static String formatString(String key, String fallback, int res, Object... args) {
         try {
-            final String value = getInstance().getStringV2(key, res, fallback);
+            String value = getInstance().getStringV2(key, res, fallback);
+            if (value == null && res != 0) {
+                try {
+                    value = ApplicationLoader.applicationContext.getString(res);
+                } catch (Exception ignored) {
+                }
+            }
             if (value == null) {
-                return "LOC_ERR: " + key;
+                return "LOC_ERR: " + (key != null ? key : res);
             }
 
             if (getInstance().currentLocale != null) {
@@ -1672,9 +1684,15 @@ public class LocaleController {
 
     private static CharSequence formatSpannable(String key, String fallback, int res, Object... args) {
         try {
-            final String value = getInstance().getStringV2(key, res, fallback);
+            String value = getInstance().getStringV2(key, res, fallback);
+            if (value == null && res != 0) {
+                try {
+                    value = ApplicationLoader.applicationContext.getString(res);
+                } catch (Exception ignored) {
+                }
+            }
             if (value == null) {
-                return "LOC_ERR: " + key;
+                return "LOC_ERR: " + (key != null ? key : res);
             }
 
             SpannableStringBuilder builder = new SpannableStringBuilder(value);

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_background">#9570FF</color>
+    <color name="ic_background_sus">#FFDE2A</color>
+    <color name="white">#FFFFFF</color>
+
+    <string name="AppIconGradient">Gradient</string>
+    <string name="AppIconAurora">Aurora</string>
+    <string name="AppIconNeo">Neo</string>
+    <string name="AppIconAmethyst">Amethyst</string>
+    <string name="AppIcon480DSGN">480DSGN</string>
+    <string name="AppIconOrbit">Orbit</string>
+    <string name="AppIconSpace">Space</string>
+    <string name="AppIconWinter">Winter</string>
+    <string name="AppIconSus">Sus</string>
+</resources>

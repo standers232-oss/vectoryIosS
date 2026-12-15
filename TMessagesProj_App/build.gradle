@@ -178,6 +178,7 @@ android {
                 install "packaging"
                 install "typing_extensions"
                 install "requests"
+                install "yt-dlp"
             }
         }
         minSdkVersion 23

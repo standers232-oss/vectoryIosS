@@ -1972,14 +1972,14 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
             // through those updates and the transition's asynchronous readiness wait.
             sendingToUser = true;
             wallet.send(recipientUser, recipientAddress, amount, comment, comment_encrypted ? getPublicKey() : null, null, error2 -> {
-                if ("PASSCODE_FAILED".equalsIgnoreCase(error2)) {
-                    sendingToUser = false;
+                sendingToUser = false;
+                if (sendButton != null) {
                     sendButton.setLoading(false);
+                }
+                if ("PASSCODE_FAILED".equalsIgnoreCase(error2)) {
                     return;
                 }
                 if (error2 != null) {
-                    sendingToUser = false;
-                    sendButton.setLoading(false);
                     BulletinFactory.of(WalletSendEnterAmount.this).showForError(error2);
                     return;
                 }

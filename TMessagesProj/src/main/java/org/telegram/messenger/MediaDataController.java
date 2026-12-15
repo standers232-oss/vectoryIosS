@@ -5188,7 +5188,10 @@ public class MediaDataController extends BaseController {
     private static final int TOP_PEER_TYPE_BOT_GUEST = 3;
 
     public void loadHints(boolean cache) {
-        if (loading || !getUserConfig().suggestContacts) {
+        if (!getUserConfig().suggestContacts) {
+            getUserConfig().suggestContacts = true;
+        }
+        if (loading) {
             return;
         }
         if (cache) {
@@ -5257,7 +5260,7 @@ public class MediaDataController extends BaseController {
                         getNotificationCenter().postNotificationName(NotificationCenter.reloadInlineHints);
                         getNotificationCenter().postNotificationName(NotificationCenter.reloadGuestBotHints);
                         getNotificationCenter().postNotificationName(NotificationCenter.reloadWebappsHints);
-                        if (Math.abs(getUserConfig().lastHintsSyncTime - (int) (System.currentTimeMillis() / 1000)) >= 24 * 60 * 60 || BuildVars.DEBUG_PRIVATE_VERSION) {
+                        if (inlineBotsNew.isEmpty() || Math.abs(getUserConfig().lastHintsSyncTime - (int) (System.currentTimeMillis() / 1000)) >= 24 * 60 * 60 || BuildVars.DEBUG_PRIVATE_VERSION) {
                             loadHints(false);
                         }
                     });

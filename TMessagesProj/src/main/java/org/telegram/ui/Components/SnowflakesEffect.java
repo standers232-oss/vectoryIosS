@@ -222,8 +222,8 @@ public class SnowflakesEffect {
                     newParticle.alpha = 0.0f;
                     newParticle.currentTime = 0;
 
-                    newParticle.scale = Utilities.random.nextFloat() * 1.2f;
-                    newParticle.type = Utilities.random.nextInt(2);
+                    newParticle.scale = 0.55f + Utilities.random.nextFloat() * 0.65f;
+                    newParticle.type = 1;
 
                     if (viewType == 0) {
                         newParticle.lifeTime = 2000 + Utilities.random.nextInt(100);
