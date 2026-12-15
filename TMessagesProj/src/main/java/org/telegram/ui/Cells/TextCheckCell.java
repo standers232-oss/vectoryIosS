@@ -223,6 +223,14 @@ public class TextCheckCell extends FrameLayout {
         super.setPressed(pressed);
     }
 
+    /** Как у exteraGram: текст может быть с разметкой. */
+    public void setTextAndValueAndCheck(CharSequence text, String value, boolean checked, boolean multiline, boolean divider) {
+        setTextAndValueAndCheck(text == null ? null : text.toString(), value, checked, multiline, divider);
+        if (text != null && !(text instanceof String)) {
+            textView.setText(text);
+        }
+    }
+
     public void setTextAndValueAndCheck(String text, String value, boolean checked, boolean multiline, boolean divider) {
         AvatarSpan.checkSpansParent(text, this);
         textView.setText(text);

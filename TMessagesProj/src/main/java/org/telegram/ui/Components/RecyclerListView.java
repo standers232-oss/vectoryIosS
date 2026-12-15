@@ -3281,14 +3281,15 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     public void setSections() {
-        setSections(dp(12), dp(16), false);
+        setSections(org.telegram.margelet.MargyShapes.sectionPadding(), org.telegram.margelet.MargyShapes.sectionRadius(), false);
     }
     public void setSections(boolean topPadding) {
-        setSections(dp(12), dp(16), topPadding);
+        setSections(org.telegram.margelet.MargyShapes.sectionPadding(), org.telegram.margelet.MargyShapes.sectionRadius(), topPadding);
     }
     public void setSections(int padding, float roundRadius, boolean topPadding) {
         setSections(
-            view -> !(view instanceof TextInfoPrivacyCell || view instanceof ShadowSectionCell || view instanceof FiltersSetupActivity.HintInnerCell || view instanceof GraySectionCell || view instanceof CollapseTextCell) && !Objects.equals(view.getTag(), TAG_NOT_SECTION),
+            view -> !(view instanceof TextInfoPrivacyCell || view instanceof ShadowSectionCell || view instanceof FiltersSetupActivity.HintInnerCell || view instanceof GraySectionCell || view instanceof CollapseTextCell) && !Objects.equals(view.getTag(), TAG_NOT_SECTION)
+                && !org.telegram.margelet.MargyShapes.isSectionTitle(view),
             padding,
             roundRadius,
             this::drawBackgroundRect,
@@ -3390,8 +3391,21 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             @NonNull RecyclerView parent,
             @NonNull RecyclerView.State state
         ) {
+            if (org.telegram.margelet.MargyShapes.isSectionTitle(view)) {
+                // Material You: заголовок секции над карточкой, текстом вровень с её строками
+                outRect.left = outRect.right = padding;
+                if (view.getBackground() != null) {
+                    view.setBackground(null);
+                }
+                return;
+            }
             if (isSectionItem.run(view)) {
                 outRect.left = outRect.right = padding;
+                // Material You рисует плашку каждой строки сам: свой сплошной фон
+                // строки закрыл бы зазоры между ними
+                if (org.telegram.margelet.MargyYou.on() && view.getBackground() instanceof android.graphics.drawable.ColorDrawable) {
+                    view.setBackground(null);
+                }
 
                 final ViewHolder viewHolder = parent.getChildViewHolder(view);
                 final Adapter adapter = parent.getAdapter();
@@ -3475,6 +3489,53 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
     public void drawSectionsBackgrounds(Canvas canvas) {
         if (drawSectionBackground == null) return;
+        if (org.telegram.margelet.MargyYou.on() && sectionsItemDecoration != null && (forcedSections == null || forcedSections.isEmpty())) {
+            drawSegments(canvas);
+            return;
+        }
+        drawSectionsBackgroundsInternal(canvas);
+    }
+
+    private final ArrayList<View> segmentRows = new ArrayList<>();
+    private final float[] segmentRadii = new float[8];
+
+    /**
+     * Material You: у каждой строки секции своя плашка, между строками
+     * маленький зазор. Внешние углы секции большие, внутренние маленькие,
+     * как в списках MD3 Expressive.
+     */
+    private void drawSegments(Canvas canvas) {
+        segmentRows.clear();
+        for (int i = 0; i < getChildCount(); ++i) {
+            final View child = getChildAt(i);
+            if (child == emptyView || child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0
+                    || getChildAdapterPosition(child) == NO_POSITION || !sectionsItemDecoration.isSectionItem.run(child)) {
+                continue;
+            }
+            segmentRows.add(child);
+        }
+        java.util.Collections.sort(segmentRows, (a, b) -> Float.compare(a.getY(), b.getY()));
+        final float gap = AndroidUtilities.dp(2);
+        final float inner = AndroidUtilities.dp(4);
+        for (int i = 0; i < segmentRows.size(); i++) {
+            final View child = segmentRows.get(i);
+            final View prev = i > 0 ? segmentRows.get(i - 1) : null;
+            final View next = i + 1 < segmentRows.size() ? segmentRows.get(i + 1) : null;
+            final boolean above = prev != null && Math.abs(top(child) - bottom(prev)) < AndroidUtilities.dp(2);
+            final boolean below = next != null && Math.abs(top(next) - bottom(child)) < AndroidUtilities.dp(2);
+            AndroidUtilities.rectTmp.set(
+                child.getLeft(),
+                top(child) + (above ? gap / 2f : 0),
+                child.getRight(),
+                bottom(child) - (below ? gap / 2f : 0)
+            );
+            if (AndroidUtilities.rectTmp.bottom <= AndroidUtilities.rectTmp.top) continue;
+            drawSectionBackground.run(canvas, AndroidUtilities.rectTmp, above ? inner : sectionRadius, below ? inner : sectionRadius, child.getAlpha());
+        }
+        segmentRows.clear();
+    }
+
+    private void drawSectionsBackgroundsInternal(Canvas canvas) {
 
         if (isAnimating()) {
             if (sections == null) {
@@ -3589,7 +3650,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static Path sectionBackgroundPath = new Path();
     private final static float[] radii = new float[8];
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
-        if (SharedConfig.shadowsInSections) {
+        final boolean shadows = SharedConfig.shadowsInSections && !org.telegram.margelet.MargyYou.on();
+        if (shadows) {
             sectionBackgroundStrokePaint.setShadowLayer(dpf2(0.33f), 0, 0, multAlpha(0x0c000000, alpha));
             sectionBackgroundStrokePaint.setColor(0);
             sectionBackgroundPaint.setShadowLayer(dpf2(2), 0, dpf2(0.33f), multAlpha(0x0a000000, alpha));
@@ -3598,7 +3660,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
         sectionBackgroundPaint.setColor(multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
         if (topRadius == bottomRadius) {
-            if (SharedConfig.shadowsInSections) {
+            if (shadows) {
                 canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundStrokePaint);
             }
             canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
@@ -3607,7 +3669,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
-            if (SharedConfig.shadowsInSections) {
+            if (shadows) {
                 canvas.drawPath(sectionBackgroundPath, sectionBackgroundStrokePaint);
             }
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
@@ -3638,6 +3700,18 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             next = nextChild != null && sectionsItemDecoration.isSectionItem.run(nextChild);
         }
 
+        if (org.telegram.margelet.MargyYou.on()) {
+            // нажатие и всё содержимое строки внутри её плашки
+            final float gap = AndroidUtilities.dp(2);
+            final float inner = AndroidUtilities.dp(4);
+            AndroidUtilities.rectTmp.set(child.getX(), top(child) + (prev ? gap / 2f : 0), child.getX() + child.getWidth(), bottom(child) - (next ? gap / 2f : 0));
+            segmentRadii[0] = segmentRadii[1] = segmentRadii[2] = segmentRadii[3] = prev ? inner : sectionRadius;
+            segmentRadii[4] = segmentRadii[5] = segmentRadii[6] = segmentRadii[7] = next ? inner : sectionRadius;
+            clipPath.rewind();
+            clipPath.addRoundRect(AndroidUtilities.rectTmp, segmentRadii, Path.Direction.CW);
+            canvas.clipPath(clipPath);
+            return;
+        }
         AndroidUtilities.rectTmp.set(
             child.getX(),
             Math.max(applyPaddingToSections ? getPaddingTop() : -sectionRadius, top(child)),

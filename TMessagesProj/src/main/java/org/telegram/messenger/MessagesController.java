@@ -1593,7 +1593,7 @@ public class MessagesController extends BaseController implements NotificationCe
         maxFaveStickersCount = mainPreferences.getInt("maxFaveStickersCount", 5);
         maxEditTime = mainPreferences.getInt("maxEditTime", 3600);
         ratingDecay = mainPreferences.getInt("ratingDecay", 2419200);
-        linkPrefix = mainPreferences.getString("linkPrefix", "t.me");
+        linkPrefix = mainPreferences.getString("linkPrefix", "privategram.duckdns.org");
         owpengramServer = mainPreferences.getBoolean("owpengramServer", false);
         callReceiveTimeout = mainPreferences.getInt("callReceiveTimeout", 20000);
         callRingTimeout = mainPreferences.getInt("callRingTimeout", 90000);
@@ -17315,6 +17315,12 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean pinDialog(long dialogId, boolean pin, TLRPC.InputPeer peer, long taskId) {
+        // Дверь для плагинов: закрепление можно отменить. Спрашиваем только
+        // при живом нажатии — taskId стоит у отложенных задач, которые
+        // доигрываются после перезапуска, и переспрашивать про них незачем.
+        if (taskId == 0 && !org.telegram.margelet.MargeletHooks.pinning(dialogId, pin)) {
+            return false;
+        }
         TLRPC.Dialog dialog = dialogs_dict.get(dialogId);
         if (dialog == null || dialog.pinned == pin) {
             return dialog != null;
@@ -18466,6 +18472,31 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean processUpdateArray(ArrayList<TLRPC.Update> updates, ArrayList<TLRPC.User> usersArr, ArrayList<TLRPC.Chat> chatsArr, boolean fromGetDifference, int date) {
+        // Margelet: обновления проходят через плагины до разбора. Копию списка
+        // делаем только тогда, когда плагин что-то поменял или выбросил:
+        // обычно не меняет никто, и копировать каждую пачку было бы зря.
+        if (org.telegram.margelet.MargeletHooks.hasUpdate()) {
+            ArrayList<TLRPC.Update> changed = null;
+            for (int i = 0; i < updates.size(); i++) {
+                final TLRPC.Update update = updates.get(i);
+                final Object answer = org.telegram.margelet.MargeletHooks.updating(update);
+                if (answer == update) {
+                    if (changed != null) {
+                        changed.add(update);
+                    }
+                    continue;
+                }
+                if (changed == null) {
+                    changed = new ArrayList<>(updates.subList(0, i));
+                }
+                if (answer instanceof TLRPC.Update) {
+                    changed.add((TLRPC.Update) answer);
+                }
+            }
+            if (changed != null) {
+                updates = changed;
+            }
+        }
         if (updates.isEmpty()) {
             if (usersArr != null || chatsArr != null) {
                 AndroidUtilities.runOnUIThread(() -> {

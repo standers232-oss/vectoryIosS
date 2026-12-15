@@ -1692,6 +1692,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int translate = 62;
     private final static int scheduled = 63;
     private final static int edit_quick_reply = 64;
+    private final static int margelet_plugin_button = 3000;
 
     private final static int copy_business_link = 65;
     private final static int share_business_link = 66;
@@ -3739,6 +3740,11 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                if (id >= margelet_plugin_button) {
+                    org.telegram.margelet.MargeletHooks.buttonClicked(
+                            id - margelet_plugin_button, ChatActivity.this);
+                    return;
+                }
                 if (id == -1) {
                     if (isInPollAddOptionMode()) {
                         pollAddOptionModeClose();
@@ -4561,6 +4567,14 @@ public class ChatActivity extends BaseFragment implements
         if (currentChat != null && forumTopic != null && chatMode == 0) {
             closeTopicItem = headerItem.lazilyAddSubItem(topic_close, R.drawable.msg_topic_close, LocaleController.getString(R.string.CloseTopic));
             closeTopicItem.setVisibility(currentChat != null && ChatObject.canManageTopic(currentAccount, currentChat, forumTopic) && forumTopic != null && !forumTopic.closed ? View.VISIBLE : View.GONE);
+        }
+        if (headerItem != null && chatMode == MODE_DEFAULT) {
+            final java.util.List<org.telegram.margelet.MargeletHooks.Button> pluginButtons =
+                    org.telegram.margelet.MargeletHooks.buttons();
+            for (int i = 0; i < pluginButtons.size(); i++) {
+                headerItem.lazilyAddSubItem(margelet_plugin_button + i,
+                        R.drawable.msg_settings_old, pluginButtons.get(i).title);
+            }
         }
         menu.setVisibility(inMenuMode ? View.GONE : View.VISIBLE);
 
@@ -30057,6 +30071,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        org.telegram.margelet.MargeletPluginHost.chatOpened(this);
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         if (openImport && getSendMessagesHelper().getImportingHistory(dialog_id) != null) {
@@ -33600,8 +33615,15 @@ public class ChatActivity extends BaseFragment implements
         MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() ? 1 : 0, null, null);
     }
 
+    private static final int OPTION_MARGELET_FIRST = 1100;
+
     private void processSelectedOption(int option) {
         if (selectedObject == null || getParentActivity() == null) {
+            return;
+        }
+        if (option >= OPTION_MARGELET_FIRST) {
+            org.telegram.margelet.MargeletHooks.menuClicked(org.telegram.margelet.MargeletHooks.MESSAGE,
+                    option - OPTION_MARGELET_FIRST, this, selectedObject);
             return;
         }
         boolean preserveDim = false;
@@ -43775,17 +43797,21 @@ public class ChatActivity extends BaseFragment implements
             }
             int index = currentColors.indexOfKey(key);
             if (index >= 0) {
-                return currentColors.valueAt(index);
+                return margy(key, currentColors.valueAt(index));
             }
 
             int fallbackKey = Theme.getFallbackKey(key);
             if (fallbackKey >= 0) {
                 index = currentColors.indexOfKey(fallbackKey);
                 if (index >= 0) {
-                    return currentColors.valueAt(index);
+                    return margy(key, currentColors.valueAt(index));
                 }
             }
             return Theme.getColor(key);
+        }
+
+        private int margy(int key, int raw) {
+            return org.telegram.margelet.MargyYou.on() ? org.telegram.margelet.MargyYou.color(key, raw) : raw;
         }
 
         @Override
@@ -46737,6 +46763,13 @@ public class ChatActivity extends BaseFragment implements
             items.add(getString(R.string.WelcomeMessageRevert));
             options.add(OPTION_WELCOME_REVERT);
             icons.add(R.drawable.outline_revert_24);
+        }
+        final List<org.telegram.margelet.MargeletHooks.Button> pluginItems =
+                org.telegram.margelet.MargeletHooks.menu(org.telegram.margelet.MargeletHooks.MESSAGE);
+        for (int i = 0; i < pluginItems.size(); i++) {
+            items.add(pluginItems.get(i).title);
+            options.add(OPTION_MARGELET_FIRST + i);
+            icons.add(R.drawable.msg_settings_old);
         }
     }
 

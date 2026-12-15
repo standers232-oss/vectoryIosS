@@ -210,7 +210,7 @@ public class SlideChooseView extends View {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(74), MeasureSpec.EXACTLY));
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(org.telegram.margelet.MargyYou.on() ? 88 : 74), MeasureSpec.EXACTLY));
         circleSize = AndroidUtilities.dp(6);
         gapSize = AndroidUtilities.dp(2);
         sideSide = AndroidUtilities.dp(22);
@@ -221,7 +221,8 @@ public class SlideChooseView extends View {
     protected void onDraw(Canvas canvas) {
         float selectedIndexAnimated = selectedIndexAnimatedHolder.set(selectedIndex);
         float movingAnimated = movingAnimatedHolder.set(moving ? 1 : 0);
-        int cy = getMeasuredHeight() / 2 + AndroidUtilities.dp(11);
+        final boolean md3 = org.telegram.margelet.MargyYou.on();
+        int cy = md3 ? getMeasuredHeight() - AndroidUtilities.dp(32) : getMeasuredHeight() / 2 + AndroidUtilities.dp(11);
 
         for (int a = 0; a < optionsStr.length; a++) {
             int cx = sideSide + (lineSize + gapSize * 2 + circleSize) * a + circleSize / 2;
@@ -230,8 +231,10 @@ public class SlideChooseView extends View {
             int color = ColorUtils.blendARGB(getThemedColor(Theme.key_switchTrack), Theme.multAlpha(getThemedColor(Theme.key_switchTrackChecked), minIndex != Integer.MIN_VALUE && a <= minIndex ? .50f : 1.0f), ut);
             paint.setColor(color);
             linePaint.setColor(color);
-            canvas.drawCircle(cx, cy, AndroidUtilities.lerp(circleSize / 2, AndroidUtilities.dp(6), t), paint);
-            if (a != 0) {
+            if (!md3) {
+                canvas.drawCircle(cx, cy, AndroidUtilities.lerp(circleSize / 2, AndroidUtilities.dp(6), t), paint);
+            }
+            if (a != 0 && !md3) {
                 int x = cx - circleSize / 2 - gapSize - lineSize;
                 int width = lineSize;
                 if (dashedFrom != -1 && a - 1 >= dashedFrom) {
@@ -286,10 +289,72 @@ public class SlideChooseView extends View {
         }
 
         float cx = sideSide + (lineSize + gapSize * 2 + circleSize) * selectedIndexAnimated + circleSize / 2;
+        if (md3) {
+            drawMaterial(canvas, cx, cy, movingAnimated);
+            return;
+        }
         paint.setColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_switchTrackChecked), 80));
         canvas.drawCircle(cx, cy, AndroidUtilities.dp(12 * movingAnimated), paint);
         paint.setColor(getThemedColor(Theme.key_switchTrackChecked));
         canvas.drawCircle(cx, cy, AndroidUtilities.dp(6), paint);
+    }
+
+    private final android.graphics.RectF materialRect = new android.graphics.RectF();
+    private final android.graphics.Path materialPath = new android.graphics.Path();
+    private final float[] materialRadii = new float[8];
+
+    /**
+     * Ползунок MD3 Expressive: дорожка 16dp со скруглением 8dp, ручка-палочка
+     * 4×44dp с зазором 6dp от дорожки (у зазора углы 2dp), точки-деления 4dp.
+     * Пока тянешь, ручка сужается до 2dp.
+     */
+    private void drawMaterial(Canvas canvas, float handleX, float cy, float moving) {
+        org.telegram.margelet.MargyYou.ensureRoles();
+        final int active = getThemedColor(Theme.key_switchTrackChecked);
+        final int inactive = org.telegram.margelet.MargyYou.secondaryContainer;
+        final float track = AndroidUtilities.dp(16);
+        final float outer = track / 2f;
+        final float inner = AndroidUtilities.dp(2);
+        final float gap = AndroidUtilities.dp(6);
+        final float handleW = AndroidUtilities.lerp(AndroidUtilities.dp(4), AndroidUtilities.dp(2), moving);
+        final float firstStop = sideSide + circleSize / 2f;
+        final float lastStop = sideSide + (lineSize + gapSize * 2 + circleSize) * (optionsStr.length - 1) + circleSize / 2f;
+        final float left = firstStop - outer, right = lastStop + outer;
+
+        // активная часть до ручки
+        final float activeEnd = handleX - handleW / 2f - gap;
+        if (activeEnd > left + AndroidUtilities.dp(1)) {
+            materialRect.set(left, cy - track / 2f, Math.max(activeEnd, left), cy + track / 2f);
+            roundRect(canvas, materialRect, outer, inner, active);
+        }
+        // неактивная часть после ручки
+        final float inactiveStart = handleX + handleW / 2f + gap;
+        if (inactiveStart < right - AndroidUtilities.dp(1)) {
+            materialRect.set(inactiveStart, cy - track / 2f, right, cy + track / 2f);
+            roundRect(canvas, materialRect, inner, outer, inactive);
+        }
+        // деления: на активной части светлые, на неактивной цвета акцента
+        for (int a = 0; a < optionsStr.length; a++) {
+            final float x = sideSide + (lineSize + gapSize * 2 + circleSize) * a + circleSize / 2f;
+            if (Math.abs(x - handleX) < handleW / 2f + gap + AndroidUtilities.dp(2)) {
+                continue;
+            }
+            paint.setColor(x < handleX ? org.telegram.margelet.MargyYou.onPrimary : active);
+            canvas.drawCircle(x, cy, AndroidUtilities.dp(2), paint);
+        }
+        // ручка
+        paint.setColor(active);
+        materialRect.set(handleX - handleW / 2f, cy - AndroidUtilities.dp(22), handleX + handleW / 2f, cy + AndroidUtilities.dp(22));
+        canvas.drawRoundRect(materialRect, handleW / 2f, handleW / 2f, paint);
+    }
+
+    private void roundRect(Canvas canvas, android.graphics.RectF r, float leftRadius, float rightRadius, int color) {
+        materialRadii[0] = materialRadii[1] = materialRadii[6] = materialRadii[7] = Math.min(leftRadius, r.width() / 2f);
+        materialRadii[2] = materialRadii[3] = materialRadii[4] = materialRadii[5] = Math.min(rightRadius, r.width() / 2f);
+        materialPath.rewind();
+        materialPath.addRoundRect(r, materialRadii, android.graphics.Path.Direction.CW);
+        paint.setColor(color);
+        canvas.drawPath(materialPath, paint);
     }
 
     @Override

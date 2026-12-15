@@ -250,18 +250,14 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
         TextureView textureView = new TextureView(context);
         introTextureView = textureView;
-        // Hide the GL surface (and its round logo plate) on page 0, so only the
-        // OwpenGram hexagon logo shows there with no round background behind it.
-        // It fades in as the user swipes to the feature pages (which keep it).
-        textureView.setAlpha(0f);
+        textureView.setAlpha(1f);
         frameLayout2.addView(textureView, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
 
-        // Big OwpenGram logo shown on the first intro page (page 0). The Telegram GL
-        // logo is made transparent (see EGLThread.initGL), so this is the only logo
-        // visible there. It fades out as the user swipes to the feature pages.
         introLogoView = new ImageView(context);
         introLogoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
         introLogoView.setImageResource(R.drawable.server_owpengram);
+        introLogoView.setVisibility(View.GONE);
+        introLogoView.setAlpha(0f);
         frameLayout2.addView(introLogoView, LayoutHelper.createFrame(ICON_HEIGHT_DP, ICON_HEIGHT_DP, Gravity.CENTER));
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
@@ -324,13 +320,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 Intro.setScrollOffset(offset);
 
                 if (introLogoView != null) {
-                    // Visible only on the first page; fades out while swiping away.
-                    introLogoView.setAlpha(position == 0 ? Math.max(0f, 1f - positionOffset) : 0f);
+                    introLogoView.setAlpha(0f);
                 }
                 if (introTextureView != null) {
-                    // GL surface hidden on page 0 (no round plate behind our logo),
-                    // fading in as the user swipes toward the feature pages.
-                    introTextureView.setAlpha(position == 0 ? Math.min(1f, positionOffset) : 1f);
+                    introTextureView.setAlpha(1f);
                 }
             }
 
@@ -623,7 +616,13 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             messageTextView.setLineSpacing(dpf2(2.33f), 1f);
             messageTextView.setGravity(Gravity.CENTER);
-            frameLayout.addView(messageTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 16, 286, 16, 0));
+            messageTextView.setPadding(dp(18), dp(14), dp(18), dp(14));
+            GradientDrawable featureCard = new GradientDrawable();
+            featureCard.setCornerRadius(dp(22));
+            featureCard.setColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_featuredStickers_addButton), 18));
+            featureCard.setStroke(dp(1), ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_featuredStickers_addButton), 48));
+            messageTextView.setBackground(featureCard);
+            frameLayout.addView(messageTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 20, 286, 20, 0));
 
             container.addView(frameLayout, 0);
 
@@ -816,10 +815,16 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_powerful_star, 18);
             loadTexture(R.drawable.intro_private_door, 19);
             loadTexture(R.drawable.intro_private_screw, 20);
-            // Telegram logo (plane + sphere) is rendered transparent: the big intro
-            // logo on page 0 is the OwpenGram image (introLogoView) overlaid instead.
-            loadTexture(v -> Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888), 21);
-            loadTexture(v -> Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888), 22);
+            loadTexture(R.drawable.intro_tg_plane, 21);
+            loadTexture(v -> {
+                int s = dp(ICON_HEIGHT_DP);
+                Bitmap bm = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+                Canvas c = new Canvas(bm);
+                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                p.setShader(new android.graphics.LinearGradient(0, 0, s, s, 0xFF37AEE2, 0xFF1E96C8, android.graphics.Shader.TileMode.CLAMP));
+                c.drawCircle(s / 2f, s / 2f, s / 2f, p);
+                return bm;
+            }, 22);
             loadTexture(telegramMaskProvider, 23);
 
             updateTelegramTextures();

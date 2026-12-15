@@ -4279,6 +4279,21 @@ public class AndroidUtilities {
 
     public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
         if (f != null && f.exists()) {
+            // Плагин форка. Открывать его системе нечем — это наш формат, —
+            // поэтому вместо «нет приложения для этого файла» предлагаем
+            // поставить. Перехват стоит здесь, потому что через это место
+            // проходит открытие любого файла: и из переписки, и из кэша.
+            if (!restrict && activity != null && fileName != null
+                    && fileName.toLowerCase().endsWith(".marp")
+                    && org.telegram.margelet.MargeletPlugins.offerInstall(activity, f)) {
+                return true;
+            }
+            // плагин exteraGram / PrivateGram: предлагаем установить
+            if (!restrict && activity != null && fileName != null
+                    && (fileName.toLowerCase().endsWith(".plugin") || fileName.toLowerCase().endsWith(".pgplug"))
+                    && org.telegram.margelet.MargeletExtera.offerConvert(activity, f)) {
+                return true;
+            }
             String realMimeType = null;
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

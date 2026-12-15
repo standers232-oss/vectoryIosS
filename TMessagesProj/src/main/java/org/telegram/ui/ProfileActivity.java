@@ -603,6 +603,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int set_username = 43;
     private final static int bot_privacy = 44;
     private final static int delete_group = 45;
+    private static final int MARGELET_MENU_FIRST = 3000;
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
@@ -2561,6 +2562,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public void onItemClick(final int id) {
                 if (getParentActivity() == null) {
+                    return;
+                }
+                if (id >= MARGELET_MENU_FIRST) {
+                    org.telegram.margelet.MargeletHooks.menuClicked(org.telegram.margelet.MargeletHooks.PROFILE,
+                            id - MARGELET_MENU_FIRST, ProfileActivity.this, getDialogId());
                     return;
                 }
                 if (id == -1) {
@@ -11571,7 +11577,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (a == 1 && (rightIconIsStatus || rightIconIsPremium)) {
                     nameTextView[a].setRightDrawableOutside(true);
                 }
-                if (user.self && getMessagesController().isPremiumUser(user)) {
+                if (user.self) {
                     nameTextView[a].setRightDrawableOnClick(v -> {
                         showStatusSelect();
                     });
@@ -12484,6 +12490,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (editItem.getVisibility() != View.GONE) {
                     editItem.setVisibility(View.GONE);
                 }
+            }
+        }
+        if (otherItem != null) {
+            final List<org.telegram.margelet.MargeletHooks.Button> pluginItems =
+                    org.telegram.margelet.MargeletHooks.menu(org.telegram.margelet.MargeletHooks.PROFILE);
+            for (int i = 0; i < pluginItems.size(); i++) {
+                otherItem.addSubItem(MARGELET_MENU_FIRST + i, R.drawable.msg_settings_old, pluginItems.get(i).title);
             }
         }
         if (avatarsViewPagerIndicatorView != null) {

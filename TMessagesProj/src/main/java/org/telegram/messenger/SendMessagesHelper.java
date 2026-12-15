@@ -4423,6 +4423,22 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void sendMessage(SendMessageParams sendMessageParams) {
+        if (sendMessageParams.message != null && org.telegram.margelet.MargeletHooks.hasSend()) {
+            org.telegram.margelet.MargeletHooks.rememberReply(
+                    sendMessageParams.peer, sendMessageParams.replyToMsg);
+            org.telegram.margelet.MargeletHooks.sendingParams = sendMessageParams;
+            final String hooked;
+            try {
+                hooked = org.telegram.margelet.MargeletHooks.sending(
+                        sendMessageParams.message, sendMessageParams.peer);
+            } finally {
+                org.telegram.margelet.MargeletHooks.sendingParams = null;
+            }
+            if (hooked == null) {
+                return;
+            }
+            sendMessageParams.message = hooked;
+        }
         final SendMessageChatArguments sendMessageChatArguments = sendMessageParams.sendMessageChatArguments != null ?
                 sendMessageParams.sendMessageChatArguments : SendMessageChatArguments.EMPTY;
         String message = sendMessageParams.message;
@@ -10855,6 +10871,26 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         final boolean forceDisableCheckSentMedia = forcedPollGroupId != 0;
         final boolean groupMediaFinal = groupMedia;
         mediaSendQueue.postRunnable(() -> {
+            if (org.telegram.margelet.MargeletHooks.hasMedia()) {
+                for (int a = media.size() - 1; a >= 0; a--) {
+                    final SendingMediaInfo one = media.get(a);
+                    final org.telegram.margelet.MargeletHooks.Media answer =
+                            org.telegram.margelet.MargeletHooks.sendingMedia(
+                                    one.path != null ? one.path
+                                            : one.uri != null ? one.uri.toString() : "",
+                                    one.caption, dialogId);
+                    if (answer == null || !answer.handled) {
+                        continue;
+                    }
+                    media.remove(a);
+                    if (answer.text != null && answer.text.length() > 0) {
+                        org.telegram.margelet.MargeletHooks.send(dialogId, answer.text, true);
+                    }
+                }
+                if (media.isEmpty()) {
+                    return;
+                }
+            }
             long beginTime = System.currentTimeMillis();
             HashMap<SendingMediaInfo, MediaSendPrepareWorker> workers;
             int count = media.size();

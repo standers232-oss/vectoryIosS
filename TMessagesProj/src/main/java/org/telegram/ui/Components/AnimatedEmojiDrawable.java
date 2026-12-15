@@ -47,6 +47,7 @@ import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.Vector;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.PrivateGramBadges;
 import org.telegram.ui.SelectAnimatedEmojiDialog;
 import org.telegram.ui.Stars.StarsReactionsSheet;
 
@@ -458,13 +459,24 @@ public class AnimatedEmojiDrawable extends Drawable {
 
     private boolean imageReceiverEmojiThumb;
     private ImageReceiver imageReceiver;
+    private Drawable pgBadgeDrawable;
     private float alpha = 1f;
+
+    public boolean isCustomPgBadge() {
+        return pgBadgeDrawable != null;
+    }
 
     public AnimatedEmojiDrawable(int cacheType, int currentAccount, long documentId) {
         this.currentAccount = currentAccount;
         this.cacheType = cacheType;
         updateSize();
         this.documentId = documentId;
+        if (PrivateGramBadges.isCustomBadge(documentId)) {
+            this.pgBadgeDrawable = PrivateGramBadges.getBadgeDrawable(documentId);
+            if (this.pgBadgeDrawable != null) {
+                return;
+            }
+        }
         getDocumentFetcher(currentAccount).fetchDocument(documentId, document -> {
             this.document = document;
             this.initDocument(false);
@@ -477,6 +489,12 @@ public class AnimatedEmojiDrawable extends Drawable {
         updateSize();
         this.documentId = documentId;
         this.absolutePath = absolutePath;
+        if (PrivateGramBadges.isCustomBadge(documentId)) {
+            this.pgBadgeDrawable = PrivateGramBadges.getBadgeDrawable(documentId);
+            if (this.pgBadgeDrawable != null) {
+                return;
+            }
+        }
         getDocumentFetcher(currentAccount).fetchDocument(documentId, document -> {
             this.document = document;
             this.initDocument(false);
@@ -816,6 +834,12 @@ public class AnimatedEmojiDrawable extends Drawable {
 
     @Override
     public void draw(@NonNull Canvas canvas) {
+        if (pgBadgeDrawable != null) {
+            pgBadgeDrawable.setBounds(getBounds());
+            pgBadgeDrawable.setAlpha((int) (Math.max(0f, Math.min(1f, alpha)) * 255));
+            pgBadgeDrawable.draw(canvas);
+            return;
+        }
         if (imageReceiver == null) {
             return;
         }
@@ -825,6 +849,12 @@ public class AnimatedEmojiDrawable extends Drawable {
     }
 
     public void draw(Canvas canvas, Rect drawableBounds, float alpha) {
+        if (pgBadgeDrawable != null) {
+            pgBadgeDrawable.setBounds(drawableBounds != null ? drawableBounds : getBounds());
+            pgBadgeDrawable.setAlpha((int) (Math.max(0f, Math.min(1f, alpha)) * 255));
+            pgBadgeDrawable.draw(canvas);
+            return;
+        }
         if (imageReceiver == null) {
             return;
         }
@@ -834,6 +864,12 @@ public class AnimatedEmojiDrawable extends Drawable {
     }
 
     public void draw(Canvas canvas, ImageReceiver.BackgroundThreadDrawHolder backgroundThreadDrawHolder, boolean canTranslate) {
+        if (pgBadgeDrawable != null) {
+            pgBadgeDrawable.setBounds(getBounds());
+            pgBadgeDrawable.setAlpha((int) (Math.max(0f, Math.min(1f, alpha)) * 255));
+            pgBadgeDrawable.draw(canvas);
+            return;
+        }
         if (imageReceiver == null) {
             return;
         }
@@ -968,6 +1004,9 @@ public class AnimatedEmojiDrawable extends Drawable {
     private Boolean canOverrideColorCached = null;
 
     public boolean canOverrideColor() {
+        if (pgBadgeDrawable != null) {
+            return false;
+        }
         if (cacheType == CACHE_TYPE_COLORABLE) {
             return true;
         }
@@ -1264,7 +1303,8 @@ public class AnimatedEmojiDrawable extends Drawable {
                         bounds.centerY() + dh / 2
                     );
                 }
-                drawables[1].setColorFilter(colorFilter);
+                boolean tint1 = !(drawables[1] instanceof AnimatedEmojiDrawable && ((AnimatedEmojiDrawable) drawables[1]).isCustomPgBadge());
+                drawables[1].setColorFilter(tint1 ? colorFilter : null);
                 drawables[1].draw(canvas);
                 drawables[1].setColorFilter(null);
             }
@@ -1305,7 +1345,8 @@ public class AnimatedEmojiDrawable extends Drawable {
                     );
                 }
                 drawables[0].setAlpha(alpha);
-                drawables[0].setColorFilter(colorFilter);
+                boolean tint0 = !(drawables[0] instanceof AnimatedEmojiDrawable && ((AnimatedEmojiDrawable) drawables[0]).isCustomPgBadge());
+                drawables[0].setColorFilter(tint0 ? colorFilter : null);
                 drawables[0].draw(canvas);
                 drawables[0].setColorFilter(null);
                 canvas.restore();

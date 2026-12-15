@@ -44,6 +44,8 @@ public class HeaderCell extends FrameLayout {
     private int height = 40;
     private final Theme.ResourcesProvider resourcesProvider;
     private final boolean animated;
+    /** Каким ключом красится текст: по нему Material You узнаёт заголовок секции. */
+    public final int titleColorKey;
 
     public HeaderCell(Context context) {
         this(context, Theme.key_windowBackgroundWhiteBlueHeader, 20, 7, false, null);
@@ -79,6 +81,7 @@ public class HeaderCell extends FrameLayout {
         this.padding = padding;
         this.bottomMargin = bottomMargin;
         this.animated = animated;
+        this.titleColorKey = textColorKey;
 
         if (animated) {
             animatedTextView = new AnimatedTextView(getContext());

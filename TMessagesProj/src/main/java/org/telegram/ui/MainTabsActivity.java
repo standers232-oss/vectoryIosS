@@ -317,6 +317,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
+        if (org.telegram.margelet.MargyYou.on()) {
+            for (GlassTabView tab : tabs) {
+                tab.setMaterialPill(true);
+            }
+        }
         tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
@@ -1240,7 +1245,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.invalidate();
         }
         if (tabs != null) {
+            final boolean m3 = org.telegram.margelet.MargyYou.on();
             for (GlassTabView tabView : tabs) {
+                tabView.setMaterialPill(m3);
                 tabView.updateColorsLottie();
             }
         }

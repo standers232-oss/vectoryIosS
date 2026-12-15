@@ -2401,7 +2401,7 @@ public class Theme {
     public static TextPaint chat_botButtonPaint;
     public static TextPaint chat_contactNamePaint;
     public static TextPaint chat_contactPhonePaint;
-    public static TextPaint chat_timePaint;
+    public static com.exteragram.messenger.utils.ui.TextPaint chat_timePaint;
     public static TextPaint chat_adminPaint;
     public static TextPaint chat_ephemeralPaint;
     public static TextPaint chat_namePaint;
@@ -6073,6 +6073,7 @@ public class Theme {
     }
 
     public static void refreshThemeColors(boolean bg, boolean messages) {
+        org.telegram.margelet.MargyYou.invalidate();
         currentColors = currentColorsNoAccent.clone();
         shouldDrawGradientIcons = true;
         ThemeAccent accent = currentTheme.getAccent(false);
@@ -8013,7 +8014,7 @@ public class Theme {
                 chat_topicTextPaint.setTypeface(AndroidUtilities.bold());
                 chat_forwardNamePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
                 chat_adminPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
-                chat_timePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+                chat_timePaint = new com.exteragram.messenger.utils.ui.TextPaint(TextPaint.ANTI_ALIAS_FLAG);
                 chat_msgTextCodePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
                 chat_msgTextCodePaint.setTypeface(Typeface.MONOSPACE);
                 chat_msgTextCode2Paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -8098,7 +8099,7 @@ public class Theme {
             chat_gamePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
             chat_gamePaint.setTypeface(AndroidUtilities.bold());
             chat_shipmentPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            chat_timePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+            chat_timePaint = new com.exteragram.messenger.utils.ui.TextPaint(TextPaint.ANTI_ALIAS_FLAG);
             chat_adminPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
             chat_ephemeralPaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
             chat_namePaint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
@@ -8971,6 +8972,10 @@ public class Theme {
         return getColor(key, null, true);
     }
 
+    public static int getDividerColor(ResourcesProvider resourcesProvider) {
+        return getColor(key_divider, resourcesProvider);
+    }
+
     public static int getColor(int key, ResourcesProvider provider) {
         if (provider != null) {
             return provider.getColor(key);
@@ -8979,7 +8984,14 @@ public class Theme {
     }
 
     public static int getCurrentColor(int key) {
-        return currentColors.get(key);
+        final int raw = currentColors.get(key);
+        if (org.telegram.margelet.MargyYou.on()) {
+            if (org.telegram.margelet.MargyYou.dropsKey(key)) {
+                return 0;
+            }
+            return raw == 0 ? 0 : org.telegram.margelet.MargyYou.color(key, raw);
+        }
+        return raw;
     }
 
     public static int getColor(int key) {
@@ -8997,6 +9009,13 @@ public class Theme {
                 return animatingColors.valueAt(index);
             }
         }
+        if (org.telegram.margelet.MargyYou.on()) {
+            return org.telegram.margelet.MargyYou.color(key, getThemeColorBase(key, isDefault));
+        }
+        return getThemeColorBase(key, isDefault);
+    }
+
+    private static int getThemeColorBase(int key, boolean[] isDefault) {
         if (serviceBitmapShader != null && (key_chat_serviceText == key || key_chat_serviceLink == key || key_chat_serviceIcon == key
                 || key_chat_stickerReplyLine == key || key_chat_stickerReplyNameText == key || key_chat_stickerReplyMessageText == key)) {
             return 0xffffffff;
@@ -9342,6 +9361,7 @@ public class Theme {
         isPatternWallpaper = settings.isPatternWallpaper != null ? settings.isPatternWallpaper : isPatternWallpaper;
         isCustomTheme = settings.isCustomTheme != null ? settings.isCustomTheme : isCustomTheme;
         patternIntensity = intensity;
+        settings.wallpaper = org.telegram.margelet.MargyYou.wallpaper(settings.wallpaper, overrideWallpaper);
         wallpaper = settings.wallpaper != null ? settings.wallpaper : wallpaper;
         Drawable drawable = settings.wallpaper;
         calcBackgroundColor(drawable, 1);

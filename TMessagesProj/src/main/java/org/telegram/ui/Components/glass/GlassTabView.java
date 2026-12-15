@@ -121,6 +121,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     private void checkVisualWidth() {
+        if (pill) {
+            applyPill();
+            return;
+        }
         if (hasVisualWidth) {
             final float offset = (visualWidth - getMeasuredWidth()) / 2f;
             imageView.setTranslationX(offset);
@@ -137,6 +141,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void setGestureSelectedOverride(float gestureSelectedOverride, boolean allow) {
         this.gestureSelectedOverride = gestureSelectedOverride;
         this.hasGestureSelectedOverride = allow;
+        if (pill) {
+            applyPill();
+        }
         invalidate();
     }
 
@@ -147,11 +154,92 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
     }
 
+    // ---- Material You: выбранная вкладка пилюлей «значок + подпись», у прочих только значок
+
+    private boolean pill;
+    private float pillLeft, pillContent, pillIconTop;
+    private final Paint pillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    public void setMaterialPill(boolean on) {
+        if (pill == on && !on) {
+            return;
+        }
+        pill = on;
+        if (!on) {
+            imageView.setLayoutParams(LayoutHelper.createFrame(44, 44, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, -6, 0, 0));
+            imageView.setTranslationX(0);
+            if (backupImageView != null) {
+                backupImageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 5, 0, 0));
+                backupImageView.setTranslationX(0);
+            }
+            textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 28.33f, 0, 0));
+            textView.setGravity(Gravity.CENTER);
+            textView.setTranslationX(0);
+            textView.setAlpha(1f);
+            checkVisualWidth();
+            updateColors();
+            invalidate();
+            return;
+        }
+        imageView.setLayoutParams(LayoutHelper.createFrame(24, 24, Gravity.CENTER_VERTICAL | Gravity.LEFT));
+        if (backupImageView != null) {
+            backupImageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.CENTER_VERTICAL | Gravity.LEFT, 1, 0, 0, 0));
+        }
+        textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT));
+        textView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        pillColors();
+    }
+
+    private void pillColors() {
+        org.telegram.margelet.MargyYou.ensureRoles();
+        colorDefault = org.telegram.margelet.MargyYou.onSurfaceVariant;
+        colorSelected = org.telegram.margelet.MargyYou.onSecondaryContainer;
+        colorSelectedText = org.telegram.margelet.MargyYou.onSecondaryContainer;
+        counter.setTextColor(Theme.getColor(Theme.key_chats_unreadCounterText));
+        updateColors();
+    }
+
+    private float pillFactor() {
+        return hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
+    }
+
+    private void applyPill() {
+        final float w = hasVisualWidth ? visualWidth : getMeasuredWidth();
+        final float f = pillFactor();
+        final float icon = dp(24);
+        final float text = textView.getMeasuredWidth();
+        pillContent = icon + f * (dp(8) + text);
+        pillLeft = (w - pillContent) / 2f;
+        pillIconTop = (getMeasuredHeight() - icon) / 2f;
+        imageView.setTranslationX(pillLeft - imageView.getLeft());
+        if (backupImageView != null) {
+            backupImageView.setTranslationX(pillLeft + dp(1) - backupImageView.getLeft());
+        }
+        textView.setTranslationX(pillLeft + icon + dp(8) - textView.getLeft());
+        textView.setAlpha(f);
+        invalidate();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (pill) {
+            applyPill();
+        }
+    }
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
-        if (selectedFactor > 0 && !skipDrawSelector) {
+        if (pill && selectedFactor > 0 && !skipDrawSelector) {
+            final float ph = Math.min(getHeight(), dp(40));
+            final float pw = Math.min(viewWidth, pillContent + dp(16) * 2);
+            pillPaint.setColor(Theme.multAlpha(org.telegram.margelet.MargyYou.secondaryContainer, Math.min(1f, selectedFactor * 1.5f)));
+            final float cx = pillLeft + pillContent / 2f;
+            tmpRectF.set(cx - pw / 2f, (getHeight() - ph) / 2f, cx + pw / 2f, (getHeight() + ph) / 2f);
+            canvas.drawRoundRect(tmpRectF, ph / 2f, ph / 2f, pillPaint);
+        } else if (!pill && selectedFactor > 0 && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
 
             paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
@@ -176,8 +264,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.save();
 
             final float gap = dpf2(1.33f);
-            final float cx = viewWidth / 2f + dpf2(11);
-            final float cy = dpf2(10);
+            final float cx = pill ? pillLeft + dpf2(12) + dpf2(11) : viewWidth / 2f + dpf2(11);
+            final float cy = pill ? pillIconTop + dpf2(6) : dpf2(10);
             final float height = dpf2(16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
             final float rOuter = dpf2(9.333f);
@@ -205,7 +293,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 premiumStarDrawable.setBounds(x, y, x + dp(14), y + dp(14));
                 premiumStarDrawable.draw(canvas);
             } else {
-                paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
+                paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(pill ? Theme.key_chats_unreadCounter : Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
                 canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
                 counter.setBounds(tmpRectF);
                 counter.draw(canvas);
@@ -231,7 +319,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public void setSelected(boolean selected, boolean animated) {
+        final boolean was = isSelectedAnimator.getValue();
         isSelectedAnimator.setValue(selected, animated);
+        if (pill && was != selected && getParent() != null) {
+            // ширина вкладки зависит от выбора: выбранной нужна подпись
+            getParent().requestLayout();
+        }
         checkPlayAnimation(animated);
 
         textView.setTypeface(selected ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) : AndroidUtilities.bold());
@@ -245,6 +338,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
         if (id == ANIMATOR_ID_IS_SELECTED) {
             updateColors();
+            if (pill) {
+                applyPill();
+            }
         }
         invalidate();
     }
@@ -268,6 +364,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
         colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
+        if (pill) {
+            pillColors();
+        }
         updateColors();
         invalidate();
     }
@@ -525,7 +624,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             scaledTextPaint = new TextPaint(defaultTextPaint);
         }
         scaledTextPaint.setTextSize(dp(textSizeDp));
-        return scaledTextPaint.measureText(textView.getText().toString());
+        final float text = scaledTextPaint.measureText(textView.getText().toString());
+        if (pill) {
+            return isSelectedAnimator.getValue() ? dp(24) + dp(8) + text : dp(24);
+        }
+        return text;
     }
 
     @Override

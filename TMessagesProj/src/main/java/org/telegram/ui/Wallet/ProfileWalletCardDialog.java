@@ -285,12 +285,19 @@ public class ProfileWalletCardDialog extends Dialog {
         if (isSelf) {
             customizeButton = new ButtonWithCounterView(getContext(), fragment.getResourceProvider());
             customizeButton.setUseWrapContent(true);
-            customizeButton.setPadding(dp(16), 0, dp(16), 0);
-            customizeButton.setRoundRadius(19);
-            customizeButton.setText("Кастомизировать", false);
+            customizeButton.setPadding(dp(20), 0, dp(20), 0);
+            customizeButton.setRoundRadius(21);
+            customizeButton.setText("✨ Стиль и стикеры карточки", false);
+            android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{0xE63B82F6, 0xE66366F1}
+            );
+            pillBg.setCornerRadius(dp(21));
+            pillBg.setStroke(dp(1), 0x4DFFFFFF);
+            customizeButton.setBackground(pillBg);
             customizeButton.setOnClickListener(v -> PrivateGramWalletHelper.showCustomizeDialog(getContext(), card));
             customizeButton.setAlpha(0);
-            root.addView(customizeButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 40, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 82));
+            root.addView(customizeButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 42, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 82));
         }
 
         publicNote = new TextView(getContext());

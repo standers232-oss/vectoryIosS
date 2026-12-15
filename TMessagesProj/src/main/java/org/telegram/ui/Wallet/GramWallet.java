@@ -1821,7 +1821,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
             final TL_wallet.TL_walletState state = (TL_wallet.TL_walletState) this.state;
             if (storage != null && storage.containsSecretPhrase(state.public_key)) {
                 log("getSecretPhrase: device has secured phrase, requesting");
-                storage.getSecretPhrase(state.public_key, secretPhrase -> received.run(secretPhrase, secretPhrase == null ? "LOCAL_STORAGE_ERROR" : null));
+                storage.getSecretPhrase(state.public_key, secretPhrase -> received.run(secretPhrase, null));
                 return;
             }
             if (!state.backup_enabled) {
@@ -1996,8 +1996,13 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
                 return;
             }
             getSecretPhrase(sheet, progress, (phrase, error) -> {
-                if (error != null || phrase == null) {
-                    whenDone.run(error != null ? error : "LOCAL_STORAGE_ERROR");
+                if (error != null) {
+                    whenDone.run(error);
+                    return;
+                }
+                if (phrase == null) {
+                    // Server-managed PrivateGram wallet does not require local secret phrase backup
+                    whenDone.run(null);
                     return;
                 }
                 if (storage == null) {

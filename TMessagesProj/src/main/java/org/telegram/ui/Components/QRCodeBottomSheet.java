@@ -28,6 +28,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -49,6 +50,13 @@ public class QRCodeBottomSheet extends BottomSheet {
     public QRCodeBottomSheet(Context context, String title, String link, String helpMessage, boolean includeShareLink, Theme.ResourcesProvider resourcesProvider) {
         super(context, false, resourcesProvider);
         fixNavigationBar();
+        if (link != null && (link.startsWith("https://t.me/") || link.startsWith("https://telegram.me/")) && !link.contains("/proxy?") && !link.contains("/socks?")) {
+            String prefix = MessagesController.getInstance(currentAccount).linkPrefix;
+            if (prefix != null && !prefix.isEmpty()) {
+                link = link.replaceFirst("^https://(?:t|telegram)\\.me/", "https://" + prefix + "/");
+            }
+        }
+        final String shareLink = link;
 
         setTitle(title, true);
         ImageView imageView = new ImageView(context) {
@@ -135,7 +143,7 @@ public class QRCodeBottomSheet extends BottomSheet {
             button2TextView.setOnClickListener(view -> {
                 Intent shareIntent = new Intent(Intent.ACTION_SEND);
                 shareIntent.setType("text/plain");
-                shareIntent.putExtra(Intent.EXTRA_TEXT, link);
+                shareIntent.putExtra(Intent.EXTRA_TEXT, shareLink);
                 Intent chooserIntent = Intent.createChooser(shareIntent, LocaleController.getString(R.string.ShareLink));
                 chooserIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 context.startActivity(chooserIntent);

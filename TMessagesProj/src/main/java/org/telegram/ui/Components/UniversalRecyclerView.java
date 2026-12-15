@@ -428,17 +428,17 @@ public class UniversalRecyclerView extends RecyclerListView {
     }
 
     public void setSections() {
-        setSections(dp(12), dp(16), false);
+        setSections(org.telegram.margelet.MargyShapes.sectionPadding(), org.telegram.margelet.MargyShapes.sectionRadius(), false);
     }
     public void setSections(boolean topPadding) {
-        setSections(dp(12), dp(16), topPadding);
+        setSections(org.telegram.margelet.MargyShapes.sectionPadding(), org.telegram.margelet.MargyShapes.sectionRadius(), topPadding);
     }
     public void setSections(int padding, float roundRadius, boolean topPadding) {
         super.setSections(
             view -> {
                 if (view.getParent() != this) return false;
                 final ViewHolder viewHolder = getChildViewHolder(view);
-                return !UniversalAdapter.isShadow(viewHolder.getItemViewType());
+                return !UniversalAdapter.isShadow(viewHolder.getItemViewType()) && !org.telegram.margelet.MargyShapes.isSectionTitle(view);
             },
             UniversalAdapter::isShadow,
             padding, roundRadius,

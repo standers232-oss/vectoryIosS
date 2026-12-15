@@ -64,7 +64,7 @@ public class CircularProgressDrawable extends Drawable {
             start = SystemClock.elapsedRealtime();
         }
         updateSegment();
-        canvas.drawArc(
+        org.telegram.margelet.MargyShapes.arc(canvas,
             bounds,
             angleOffset + segment[0],
             segment[1] - segment[0],

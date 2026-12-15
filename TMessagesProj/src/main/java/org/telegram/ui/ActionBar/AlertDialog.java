@@ -214,6 +214,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     private final Theme.ResourcesProvider resourcesProvider;
     private boolean topAnimationAutoRepeat = true;
     private boolean blurredBackground;
+    private boolean docked;
     private boolean blurredNativeBackground;
     private int backgroundColor;
     float blurAlpha = 0.8f;
@@ -486,7 +487,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 setMeasuredDimension(width, maxContentHeight - availableHeight + getPaddingTop() + getPaddingBottom() - (topAnimationIsNew ? dp(8) : 0));
                 inLayout = false;
 
-                if (lastScreenWidth != AndroidUtilities.displaySize.x) {
+                if (lastScreenWidth != AndroidUtilities.displaySize.x && !docked) {
                     AndroidUtilities.runOnUIThread(() -> {
                         lastScreenWidth = AndroidUtilities.displaySize.x;
                         final int calculatedWidth = AndroidUtilities.displaySize.x - dp(56);
@@ -584,7 +585,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                             (getHeight() + h) / 2f
                     );
                 } else {
-                    r = dp(20);
+                    r = org.telegram.margelet.MargyShapes.dialogRadius(dp(20));
                     AndroidUtilities.rectTmp.set(getPaddingLeft(), getPaddingTop(), getMeasuredWidth() - getPaddingRight(), getMeasuredHeight() - getPaddingBottom());
                 }
 
@@ -625,7 +626,18 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 }
             }
             super.dispatchDraw(canvas);
+            if (docked) {
+                // ручка нижнего листа MD3: 32×4dp сверху по центру
+                if (handlePaint == null) {
+                    handlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                }
+                handlePaint.setColor(getThemedColor(Theme.key_sheet_scrollUp));
+                AndroidUtilities.rectTmp.set(getWidth() / 2f - dp(16), dp(8), getWidth() / 2f + dp(16), dp(12));
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(2), dp(2), handlePaint);
+            }
         }
+
+        private Paint handlePaint;
     }
 
     private boolean needStarsBalance;
@@ -687,7 +699,13 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 containerView.setPadding(0, 0, 0, 0);
                 containerView.setBackground(shadowDrawable);
 
-                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(20)));
+                containerView.setOutlineProvider(docked ? new android.view.ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, android.graphics.Outline outline) {
+                        // скруглён только верх: низ уходит за край экрана
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight() + dp(28), dp(28));
+                    }
+                } : ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), org.telegram.margelet.MargyShapes.dialogRadius(dp(20))));
                 containerView.setClipToOutline(true);
 
                 drawBackground = false;
@@ -1329,6 +1347,24 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
             lastScreenWidth = AndroidUtilities.displaySize.x;
             params.width = getDialogWidth();
+            if (docked) {
+                params.width = WindowManager.LayoutParams.MATCH_PARENT;
+                params.gravity = Gravity.BOTTOM;
+                window.setWindowAnimations(android.R.style.Animation_InputMethod);
+                if (Build.VERSION.SDK_INT >= 30) {
+                    // до самого низа экрана, а под полоской жестов отступ своим фоном
+                    window.setDecorFitsSystemWindows(false);
+                    final int bottom = containerView.getPaddingBottom();
+                    containerView.setOnApplyWindowInsetsListener((v, insets) -> {
+                        v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
+                                bottom + insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom);
+                        return insets;
+                    });
+                }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    window.setNavigationBarContrastEnforced(false);
+                }
+            }
         }
         if (customView == null || !checkFocusable || !canTextInput(customView)) {
             params.flags |= WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
@@ -1345,7 +1381,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 if (progressViewStyle == ALERT_TYPE_MESSAGE) {
                     blurredNativeBackground = true;
                     window.setBackgroundBlurRadius(50);
-                    float rad = dp(12);
+                    float rad = org.telegram.margelet.MargyShapes.dialogRadius(dp(12));
                     ShapeDrawable shapeDrawable = new ShapeDrawable(new RoundRectShape(new float[]{rad, rad, rad, rad, rad, rad, rad, rad}, null, null));
                     shapeDrawable.getPaint().setColor(ColorUtils.setAlphaComponent(backgroundColor, (int) (blurAlpha * 255)));
                     window.setBackgroundDrawable(shapeDrawable);
@@ -1406,6 +1442,18 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Material You: обычное окно выезжает снизу на всю ширину, фон
+        // непрозрачный, верхние углы 28dp. Окна с полем ввода остаются в
+        // центре: внизу их закрыла бы клавиатура.
+        docked = org.telegram.margelet.MargyYou.on() && progressViewStyle == ALERT_TYPE_MESSAGE && !needStarsBalance
+                && !AndroidUtilities.isTablet() && (customView == null || !canTextInput(customView));
+        if (docked) {
+            blurredBackground = false;
+            blurredNativeBackground = false;
+            shadowDrawable = new org.telegram.margelet.MargyShapes.RoundDrawable(new Rect(), dp(28), 0);
+            shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
+            backgroundPaddings.set(0, 0, 0, 0);
+        }
         inflateContent(true);
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.emojiLoaded);
     }

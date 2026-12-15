@@ -565,7 +565,7 @@ public class MediaActionDrawable extends Drawable {
                     canvas.drawArc(rect, 0, 360, false, paint);
                     paint.setAlpha(alpha);
                 }
-                canvas.drawArc(rect, downloadRadOffset, rad, false, paint);
+                org.telegram.margelet.MargyShapes.arc(canvas, rect, downloadRadOffset, rad, false, paint);
             }
             if (progressScale != 1.0f) {
                 canvas.restore();
@@ -586,7 +586,7 @@ public class MediaActionDrawable extends Drawable {
                 float rad = Math.max(4, 360 * animatedDownloadProgress);
                 int diff = AndroidUtilities.dp(isMini ? 2 : 4);
                 rect.set(bounds.left + diff, bounds.top + diff, bounds.right - diff, bounds.bottom - diff);
-                canvas.drawArc(rect, downloadRadOffset, rad, false, paint);
+                org.telegram.margelet.MargyShapes.arc(canvas, rect, downloadRadOffset, rad, false, paint);
             }
         }
 

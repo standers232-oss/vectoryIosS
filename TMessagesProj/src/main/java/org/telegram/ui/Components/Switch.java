@@ -226,6 +226,80 @@ public class Switch extends View {
         return color;
     }
 
+    private final Paint materialPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /**
+     * Под Material You переключатель настоящего размера MD3, 52×32, но только
+     * в обычных ячейках, которые ставят его по отступам. Ячейки со своей
+     * раскладкой (энергосбережение и подобные) держат место 37×20, и там он
+     * вписывается в него, иначе его обрезает.
+     */
+    private void materialSize() {
+        final android.view.ViewParent parent = getParent();
+        final android.view.ViewGroup.LayoutParams params = getLayoutParams();
+        if (org.telegram.margelet.MargyYou.on() && params != null
+                && (parent instanceof org.telegram.ui.Cells.TextCheckCell || parent instanceof org.telegram.ui.Cells.TextCell
+                    || parent instanceof org.telegram.ui.Cells.NotificationsCheckCell)
+                && params.width == AndroidUtilities.dp(37)) {
+            params.width = AndroidUtilities.dp(52);
+            params.height = AndroidUtilities.dp(32);
+            if (params instanceof android.view.ViewGroup.MarginLayoutParams) {
+                final android.view.ViewGroup.MarginLayoutParams m = (android.view.ViewGroup.MarginLayoutParams) params;
+                if (m.rightMargin == AndroidUtilities.dp(22)) m.rightMargin = AndroidUtilities.dp(16);
+                if (m.leftMargin == AndroidUtilities.dp(22)) m.leftMargin = AndroidUtilities.dp(16);
+            }
+            setLayoutParams(params);
+        }
+    }
+
+    /**
+     * Переключатель Material 3: бегунок внутри дорожки. Выключенный: дорожка
+     * с обводкой и маленький бегунок цвета обводки; включённый: дорожка цвета
+     * акцента и большой светлый бегунок. Пропорции MD3 (52×32), ужатые до
+     * высоты, что отвели переключателю ячейки телеграма.
+     */
+    private void drawMaterial(Canvas canvas) {
+        // вписываемся в отведённое место: ни по высоте, ни по ширине не вылезаем
+        final float h = Math.min(Math.min(getMeasuredHeight(), AndroidUtilities.dp(32)), getMeasuredWidth() / 1.625f);
+        final float w = h * 1.625f;
+        final float cx = getMeasuredWidth() / 2f, cy = getMeasuredHeight() / 2f;
+        final float p = progress;
+        final int off = processColor(Theme.getColor(trackColorKey, resourcesProvider));
+        final int on = processColor(Theme.getColor(trackCheckedColorKey, resourcesProvider));
+        org.telegram.margelet.MargyYou.ensureRoles();
+        final int outline = resourcesProvider == null ? org.telegram.margelet.MargyYou.outline : Theme.getColor(thumbColorKey, resourcesProvider);
+
+        rectF.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f);
+        materialPaint.setStyle(Paint.Style.FILL);
+        materialPaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(off, on, p));
+        canvas.drawRoundRect(rectF, h / 2f, h / 2f, materialPaint);
+        if (p < 1f) {
+            final float stroke = h / 16f;
+            materialPaint.setStyle(Paint.Style.STROKE);
+            materialPaint.setStrokeWidth(stroke);
+            materialPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(outline, (int) (Color.alpha(outline) * (1f - p))));
+            rectF.inset(stroke / 2f, stroke / 2f);
+            canvas.drawRoundRect(rectF, h / 2f - stroke / 2f, h / 2f - stroke / 2f, materialPaint);
+            rectF.inset(-stroke / 2f, -stroke / 2f);
+            materialPaint.setStyle(Paint.Style.FILL);
+        }
+        final float pad = h / 2f;
+        final float tx = rectF.left + pad + (w - pad * 2f) * p;
+        final float r = h * (0.25f + 0.125f * p);
+        final int thumbOn = resourcesProvider == null ? org.telegram.margelet.MargyYou.onPrimary : processColor(Theme.getColor(thumbCheckedColorKey, resourcesProvider));
+        materialPaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(outline, thumbOn, p));
+        canvas.drawCircle(tx, cy, r, materialPaint);
+        if (iconDrawable != null) {
+            final int s = (int) (r * 1.2f);
+            iconDrawable.setBounds((int) tx - s, (int) cy - s, (int) tx + s, (int) cy + s);
+            iconDrawable.draw(canvas);
+        }
+        if (rippleDrawable != null) {
+            rippleDrawable.setBounds((int) tx - AndroidUtilities.dp(18), (int) cy - AndroidUtilities.dp(18), (int) tx + AndroidUtilities.dp(18), (int) cy + AndroidUtilities.dp(18));
+            rippleDrawable.draw(canvas);
+        }
+    }
+
     public void setColors(int track, int trackChecked, int thumb, int thumbChecked) {
         trackColorKey = track;
         trackCheckedColorKey = trackChecked;
@@ -260,6 +334,7 @@ public class Switch extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        materialSize();
         attachedToWindow = true;
     }
 
@@ -374,6 +449,10 @@ public class Switch extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         if (getVisibility() != VISIBLE) {
+            return;
+        }
+        if (org.telegram.margelet.MargyYou.on() && drawIconType == 0 && overrideColorProgress == 0) {
+            drawMaterial(canvas);
             return;
         }
 

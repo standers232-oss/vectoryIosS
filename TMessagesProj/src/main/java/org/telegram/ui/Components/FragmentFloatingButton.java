@@ -70,7 +70,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
 
         ScaleStateListAnimator.apply(this);
         if (!isSubButton) {
-            setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
+            setOutlineProvider(org.telegram.margelet.MargyShapes.fabSquircle() ? org.telegram.margelet.MargyShapes.FAB_OUTLINE : ViewOutlineProviderImpl.BOUNDS_OVAL);
             setTranslationZ(dpf2(0.5f));
         }
 
@@ -160,6 +160,15 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             int rad = dp(18);
             int pressedColor = Theme.getColor(Theme.key_listSelector, resourcesProvider);
             setBackground(Theme.createInsetRoundRectDrawable(pressedColor, rad, dp(6)));
+        } else if (org.telegram.margelet.MargyShapes.fabSquircle() && resourcesProvider == null) {
+            // Material You: кнопка MD3, скруглённый квадрат в основном контейнере
+            imageView.setColorFilter(Theme.getColor(Theme.key_chats_actionIcon), PorterDuff.Mode.SRC_IN);
+            progressView.setProgressColor(Theme.getColor(Theme.key_chats_actionIcon));
+            final int rad = (int) org.telegram.margelet.MargyShapes.fabRadius(dp(56));
+            setBackground(Theme.createSimpleSelectorRoundRectDrawable(rad,
+                Theme.getColor(Theme.key_chats_actionBackground),
+                Theme.getColor(Theme.key_chats_actionPressedBackground)
+            ));
         } else {
             imageView.setColorFilter(Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider), PorterDuff.Mode.SRC_IN);
             progressView.setProgressColor(Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
@@ -179,7 +188,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     }
 
     public static FrameLayout.LayoutParams createDefaultLayoutParams() {
-        return LayoutHelper.createFrame(48, 48,
+        // MD3: кнопка действия 56dp
+        final int size = org.telegram.margelet.MargyYou.on() ? 56 : 48;
+        return LayoutHelper.createFrame(size, size,
                 (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM,
                 20, 0, 20, 14);
     }

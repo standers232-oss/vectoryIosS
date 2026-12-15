@@ -662,6 +662,34 @@ public class UItem extends AdapterWithDiffUtils.Item {
         return this;
     }
 
+    // ---- exteraGram's additions, for plugins built against them (Margy Gram) ----
+
+    /** A switch with a line under it, already on or off. */
+    public static UItem asCheck(int id, CharSequence text, CharSequence value, boolean multiline) {
+        UItem item = asCheck(id, text);
+        item.textValue = value;
+        return item;
+    }
+
+    /** exteraGram's expandable switch: shown as Telegram's, the row's tap goes to the screen. */
+    public static UItem asExteraExpandableSwitch(int id, CharSequence text, CharSequence subtext, View.OnClickListener onSwitch) {
+        return asExpandableSwitch(id, text, subtext);
+    }
+
+    public static UItem asShadow() {
+        return asShadow(null);
+    }
+
+    /** A link to this row in exteraGram's settings; Margy Gram has no such links. */
+    public UItem setLinkAlias(String alias, com.exteragram.messenger.preferences.BasePreferencesActivity fragment) {
+        return this;
+    }
+
+    public UItem setTransparent(boolean transparent) {
+        this.transparent = transparent;
+        return this;
+    }
+
     public UItem setCollapsed(boolean collapsed) {
         this.collapsed = collapsed;
         return this;

@@ -155,8 +155,34 @@ public class RadioButton extends View {
         return isChecked;
     }
 
+    private Paint materialPaint;
+
+    /** Радиокнопка MD3: кольцо 2dp, внутри точка 10dp, цвет от неотмеченного к акценту. */
+    private void drawMaterial(Canvas canvas) {
+        if (materialPaint == null) {
+            materialPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        final float p = Utilities.clamp(progress, 1, 0);
+        final int c = ColorUtils.blendARGB(color, checkedColor, p);
+        final float cx = getMeasuredWidth() / 2f, cy = getMeasuredHeight() / 2f;
+        final float stroke = AndroidUtilities.dp(2);
+        final float r = Math.min(AndroidUtilities.dp(10), size / 2f) - stroke / 2f;
+        materialPaint.setStyle(Paint.Style.STROKE);
+        materialPaint.setStrokeWidth(stroke);
+        materialPaint.setColor(c);
+        canvas.drawCircle(cx, cy, r, materialPaint);
+        if (p > 0) {
+            materialPaint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(cx, cy, AndroidUtilities.dp(5) * p, materialPaint);
+        }
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (org.telegram.margelet.MargyYou.on() && icon == null) {
+            drawMaterial(canvas);
+            return;
+        }
         float circleProgress;
         if (progress <= 0.5f) {
             paint.setColor(color);

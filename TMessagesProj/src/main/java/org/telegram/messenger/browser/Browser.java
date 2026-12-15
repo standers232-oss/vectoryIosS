@@ -694,7 +694,30 @@ public class Browser {
         // OwpenGram self-hosted invite/username link: a host matching an OwpenGram
         // account's me_url_prefix is internal — rewrite to t.me so the checks below
         // route it into the app instead of opening a browser.
-        if (OwpengramServers.findOwpengramAccountForHost(host) >= 0) {
+        if ("privategram.duckdns.org".equals(host) || OwpengramServers.findOwpengramAccountForHost(host) >= 0) {
+            String rawPath = uri.getPath() != null ? uri.getPath().toLowerCase() : "/";
+            if (rawPath.equals("/") || rawPath.equals("")
+                    || rawPath.startsWith("/fragment")
+                    || rawPath.startsWith("/market")
+                    || rawPath.startsWith("/download")
+                    || rawPath.startsWith("/site")
+                    || rawPath.startsWith("/privacy")
+                    || rawPath.startsWith("/apk")
+                    || rawPath.startsWith("/wallet")
+                    || rawPath.startsWith("/miniapp")
+                    || rawPath.startsWith("/assets")
+                    || rawPath.startsWith("/send?")) {
+                if (forceBrowser != null) {
+                    forceBrowser[0] = true;
+                }
+                return false;
+            }
+            if (rawPath.equals("/send") && uri.getQueryParameter("start") == null) {
+                if (forceBrowser != null) {
+                    forceBrowser[0] = true;
+                }
+                return false;
+            }
             uri = Uri.parse("https://t.me" + (TextUtils.isEmpty(uri.getPath()) ? "/" : uri.getPath()) + (TextUtils.isEmpty(uri.getQuery()) ? "" : "?" + uri.getQuery()));
             host = uri.getHost();
             host = host != null ? host.toLowerCase() : "";

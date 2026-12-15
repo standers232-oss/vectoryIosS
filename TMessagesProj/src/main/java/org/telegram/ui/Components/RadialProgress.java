@@ -496,7 +496,7 @@ public class RadialProgress {
                     miniProgressPaint.setAlpha((int) (255 * overrideAlpha));
                 }
                 cicleRect.set(cx - AndroidUtilities.dp(halfSize - 2) * alpha, cy - AndroidUtilities.dp(halfSize - 2) * alpha, cx + AndroidUtilities.dp(halfSize - 2) * alpha, cy + AndroidUtilities.dp(halfSize - 2) * alpha);
-                canvas.drawArc(cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), false, miniProgressPaint);
+                org.telegram.margelet.MargyShapes.arc(canvas, cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), false, miniProgressPaint);
                 updateAnimation(true);
             } else {
                 updateAnimation(false);
@@ -580,7 +580,7 @@ public class RadialProgress {
                 drawArc(canvas, oval, startAngle + 90, sweepAngle - 90, useCenter, paint);
             }
         } else {
-            canvas.drawArc(oval, startAngle, sweepAngle, useCenter, paint);
+            org.telegram.margelet.MargyShapes.arc(canvas, oval, startAngle, sweepAngle, useCenter, paint);
         }
     }
 

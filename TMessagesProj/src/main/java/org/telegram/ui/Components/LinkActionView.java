@@ -426,6 +426,12 @@ public class LinkActionView extends LinearLayout {
 
 
     public void setLink(String link) {
+        if (link != null && (link.startsWith("https://t.me/") || link.startsWith("https://telegram.me/")) && !link.contains("/proxy?") && !link.contains("/socks?")) {
+            String prefix = MessagesController.getInstance(UserConfig.selectedAccount).linkPrefix;
+            if (prefix != null && !prefix.isEmpty()) {
+                link = link.replaceFirst("^https://(?:t|telegram)\\.me/", "https://" + prefix + "/");
+            }
+        }
         this.link = link;
         if (link == null) {
             linkView.setText(LocaleController.getString(R.string.Loading));

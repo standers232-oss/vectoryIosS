@@ -55,6 +55,42 @@
 -keep class ru.noties.jlatexmath.** { *; }
 -dontwarn org.scilab.forge.jlatexmath.**
 
+-keep class org.telegram.margelet.** { *; }
+-keep interface org.telegram.margelet.MargeletHooks$FetchCallback { *; }
+-keep interface org.telegram.margelet.MargeletHookCall { *; }
+-keep interface org.telegram.margelet.MargeletFiles$Picked { *; }
+-keep class de.robv.android.xposed.** { *; }
+-keep class top.canyie.pine.** { *; }
+-dontwarn top.canyie.pine.**
+-keep class com.chaquo.python.** { *; }
+-dontwarn com.chaquo.python.**
+-keep class kotlin.** { *; }
+-keep class com.exteragram.** { *; }
+-dontwarn kotlin.**
+-keep class org.mvel2.** { *; }
+-dontwarn org.mvel2.**
+-keep class com.android.dx.** { *; }
+-dontwarn com.android.dx.**
+-dontwarn java.beans.**
+-dontwarn javax.**
+-keep class org.telegram.ui.Components.UItem { *; }
+-keep class org.telegram.ui.Components.UItem$* { *; }
+-keep class org.telegram.ui.Components.UniversalAdapter { *; }
+-keep class org.telegram.ui.Components.UniversalRecyclerView { *; }
+-keep class org.telegram.ui.Components.BulletinFactory { *; }
+-keep class org.telegram.ui.Components.Bulletin { *; }
+-keep class org.telegram.ui.Components.ItemOptions { *; }
+-keep class org.telegram.ui.Components.LayoutHelper { *; }
+-keep class org.telegram.ui.ActionBar.Theme { *; }
+-keep class org.telegram.ui.ActionBar.AlertDialog { *; }
+-keep class org.telegram.ui.ActionBar.AlertDialog$* { *; }
+-keep class org.telegram.ui.ActionBar.BaseFragment { *; }
+-keep class org.telegram.ui.ActionBar.ActionBar { *; }
+-keep class org.telegram.ui.Cells.** { *; }
+-keepclassmembers class org.telegram.ui.ChatActivity { *; }
+-keepclassmembers class org.telegram.ui.ProfileActivity { *; }
+-keepclassmembers class org.telegram.ui.LaunchActivity { *; }
+
 # Use -keep to explicitly keep any other classes shrinking would remove
-#-dontoptimize
-#-dontobfuscate
+-dontoptimize
+-dontobfuscate

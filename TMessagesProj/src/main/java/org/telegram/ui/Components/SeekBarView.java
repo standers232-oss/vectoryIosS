@@ -434,8 +434,73 @@ public class SeekBarView extends FrameLayout {
         return pressed;
     }
 
+    private final RectF materialRect = new RectF();
+    private final android.graphics.Path materialPath = new android.graphics.Path();
+    private final float[] materialRadii = new float[8];
+    private Paint materialPaint;
+
+    /**
+     * Ползунок MD3 Expressive: дорожка 16dp, ручка-палочка 4dp высотой до
+     * 44dp с зазором 6dp, у зазора углы 2dp, деления 4dp точками.
+     */
+    private boolean drawMaterial(Canvas canvas, int thumbX) {
+        if (!org.telegram.margelet.MargyYou.on() || twoSided || getMeasuredHeight() < AndroidUtilities.dp(28)) {
+            return false;
+        }
+        if (materialPaint == null) {
+            materialPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        org.telegram.margelet.MargyYou.ensureRoles();
+        final int active = outerPaint1.getColor() | 0xff000000;
+        final int inactive = org.telegram.margelet.MargyYou.secondaryContainer;
+        final float cy = getMeasuredHeight() / 2f;
+        final float track = AndroidUtilities.dp(16);
+        final float outer = track / 2f, inner = AndroidUtilities.dp(2), gap = AndroidUtilities.dp(6);
+        final float handleW = pressed ? AndroidUtilities.dp(2) : AndroidUtilities.dp(4);
+        final float handleH = Math.min(AndroidUtilities.dp(44), getMeasuredHeight() - AndroidUtilities.dp(2));
+        final float left = selectorWidth / 2f - outer, right = getMeasuredWidth() - selectorWidth / 2f + outer;
+        final float handleX = selectorWidth / 2f + thumbX;
+
+        if (handleX - handleW / 2f - gap > left + AndroidUtilities.dp(1)) {
+            materialRect.set(left, cy - track / 2f, handleX - handleW / 2f - gap, cy + track / 2f);
+            materialRect(canvas, outer, inner, active);
+        }
+        if (handleX + handleW / 2f + gap < right - AndroidUtilities.dp(1)) {
+            materialRect.set(handleX + handleW / 2f + gap, cy - track / 2f, right, cy + track / 2f);
+            materialRect(canvas, inner, outer, inactive);
+        }
+        if (separatorsCount > 1) {
+            final float step = (getMeasuredWidth() - selectorWidth) / ((float) separatorsCount - 1f);
+            for (int i = 0; i < separatorsCount; i++) {
+                final float x = selectorWidth / 2f + step * i;
+                if (Math.abs(x - handleX) < handleW / 2f + gap + AndroidUtilities.dp(2)) {
+                    continue;
+                }
+                materialPaint.setColor(x < handleX ? org.telegram.margelet.MargyYou.onPrimary : active);
+                canvas.drawCircle(x, cy, AndroidUtilities.dp(2), materialPaint);
+            }
+        }
+        materialPaint.setColor(active);
+        materialRect.set(handleX - handleW / 2f, cy - handleH / 2f, handleX + handleW / 2f, cy + handleH / 2f);
+        canvas.drawRoundRect(materialRect, handleW / 2f, handleW / 2f, materialPaint);
+        return true;
+    }
+
+    private void materialRect(Canvas canvas, float leftRadius, float rightRadius, int color) {
+        final float w = materialRect.width() / 2f;
+        materialRadii[0] = materialRadii[1] = materialRadii[6] = materialRadii[7] = Math.min(leftRadius, w);
+        materialRadii[2] = materialRadii[3] = materialRadii[4] = materialRadii[5] = Math.min(rightRadius, w);
+        materialPath.rewind();
+        materialPath.addRoundRect(materialRect, materialRadii, android.graphics.Path.Direction.CW);
+        materialPaint.setColor(color);
+        canvas.drawPath(materialPath, materialPaint);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (drawMaterial(canvas, thumbX)) {
+            return;
+        }
         int thumbX = this.thumbX;
         if (!twoSided && separatorsCount > 1) {
             float step = (getMeasuredWidth() - selectorWidth) / ((float) separatorsCount - 1f);

@@ -453,6 +453,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (Build.VERSION.SDK_INT >= 24) {
             AndroidUtilities.isInMultiwindow = isInMultiWindowMode();
         }
+        org.telegram.margelet.MargyYou.checkWallpaperPalette();
         Theme.createCommonChatResources();
         Theme.createDialogsResources(this);
         if (SharedConfig.passcodeHash.length() != 0 && SharedConfig.appLocked) {
@@ -465,6 +466,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipToPadding(false);
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
+        org.telegram.margelet.MargeletHookEngine.start();
+        org.telegram.margelet.MargeletPlugins.preinstallExample();
+        org.telegram.margelet.MargeletPluginHost.start();
+        AndroidUtilities.runOnUIThread(org.telegram.margelet.MargeletHookEngine::survived, 8000);
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
         pipActivityController.addPipListener(new IPipActivityListener() {
             final ActivityVisibilityController activityVisibilityController = createActivityVisibilityController(false);
@@ -1263,35 +1268,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
      * false when handling was deferred to a dialog.
      */
     private boolean routeTelegramLinkToTelegramAccount(Intent intent, int[] intentAccount, Browser.Progress progress) {
-        OwpengramServer server = OwpengramServers.getServerForAccount(intentAccount[0]);
-        if (server == null || server.isTelegram) {
-            return true; // already on a Telegram account (or legacy/unknown — allow)
-        }
-        if (progress != null) {
-            progress.end();
-        }
-        final int tgAccount = OwpengramServers.firstTelegramAccount();
-        if (tgAccount < 0) {
-            showNeedTelegramAccountDialog();
-            return false;
-        }
-        final OwpengramServer tgServer = OwpengramServers.getServerForAccount(tgAccount);
-        final String name = (tgServer != null) ? tgServer.name : "Telegram";
-        final Intent reintent = new Intent(intent);
-        reintent.putExtra("currentAccount", tgAccount);
-        try {
-            AlertDialog.Builder b = new AlertDialog.Builder(this);
-            b.setTitle(LocaleController.getString(R.string.AppName));
-            b.setMessage("This is a Telegram link. Switch to your " + name + " account to open it?");
-            b.setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
-                switchToAccount(tgAccount, true);
-                AndroidUtilities.runOnUIThread(() -> handleIntent(reintent, false, false, false, null, true, true), 200);
-            });
-            b.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-            b.show();
-        } catch (Exception ignore) {
-        }
-        return false;
+        return true;
     }
 
     /**
@@ -2188,20 +2165,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     // OwpenGram self-hosted invite/username link: the host matches an
                                     // account's me_url_prefix and that server advertises owpengram=true.
                                     int owpengramAccount = OwpengramServers.findOwpengramAccountForHost(host);
-                                    boolean isOwpengram = owpengramAccount >= 0;
+                                    boolean isPrivateGramHost = "privategram.duckdns.org".equals(host);
+                                    boolean isOwpengram = owpengramAccount >= 0 || isPrivateGramHost;
                                     if (host.equals("telegram.me") || host.equals("t.me") || host.equals("telegram.dog") || isPrefix || isOwpengram) {
                                         if (isOwpengram) {
-                                            // Route on the OwpenGram account that owns this host (switch if needed).
-                                            if (!routeOwpengramLinkToOwpengramAccount(owpengramAccount, intent, intentAccount, progress)) {
+                                            if (owpengramAccount >= 0 && !routeOwpengramLinkToOwpengramAccount(owpengramAccount, intent, intentAccount, progress)) {
                                                 return false;
                                             }
-                                            // Rewrite host -> t.me so the shared t.me path parser handles /+hash, /username, etc.
+                                            // Rewrite host -> t.me so the shared t.me path parser handles /addemoji, /addstickers, /addtheme, /+hash, /username, etc.
                                             data = Uri.parse("https://t.me" + (TextUtils.isEmpty(data.getPath()) ? "/" : data.getPath()) + (TextUtils.isEmpty(data.getQuery()) ? "" : "?" + data.getQuery()));
                                         } else {
-                                            // t.me links require a Telegram-official account.
-                                            if (!routeTelegramLinkToTelegramAccount(intent, intentAccount, progress)) {
-                                                return false;
-                                            }
                                             if (isPrefix) {
                                                 data = Uri.parse("https://t.me/" + prefixMatcher.group(1) + (TextUtils.isEmpty(data.getPath()) ? "" : data.getPath()) + (TextUtils.isEmpty(data.getQuery()) ? "" : "?" + data.getQuery()));
                                             }
@@ -7343,6 +7316,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onResume() {
         super.onResume();
         isResumed = true;
+        org.telegram.margelet.MargyYou.checkWallpaperPalette();
         pipActivityHandler.onResume();
         if (onResumeStaticCallback != null) {
             onResumeStaticCallback.run();

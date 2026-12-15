@@ -309,6 +309,19 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
         return balance < 0 ? holder : Math.min(holder, balance);
     }
 
+    private FrameLayout pgStickersLayer;
+
+    public FrameLayout getPgStickersLayer() {
+        if (frontFace == null) return null;
+        if (pgStickersLayer == null) {
+            pgStickersLayer = new FrameLayout(getContext());
+            pgStickersLayer.setClipChildren(true);
+            pgStickersLayer.setClipToPadding(true);
+            frontFace.addView(pgStickersLayer, getStickerLayerIndex(), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
+        return pgStickersLayer;
+    }
+
     /** Targets, 0..1 per text: how much a sticker under it should darken its shadow. */
     private float balanceStickerShadow, holderStickerShadow;
     private final org.telegram.ui.Components.AnimatedFloat balanceShadowAnimated = new org.telegram.ui.Components.AnimatedFloat(

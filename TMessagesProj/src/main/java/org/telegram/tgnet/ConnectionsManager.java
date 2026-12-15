@@ -395,7 +395,28 @@ public class ConnectionsManager extends BaseController {
         return requestToken;
     }
 
-    private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+    private void sendRequestInternal(TLObject original, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        // Margelet: плагины видят запрос до отправки и могут его заменить или
+        // не отправлять вовсе. Отменённый получает ошибку сразу, как будто
+        // сервер отказал, — иначе ждущий ответа экран крутился бы вечно.
+        final TLObject object;
+        if (org.telegram.margelet.MargeletHooks.hasRequest()) {
+            Object asked = org.telegram.margelet.MargeletHooks.requesting(original);
+            if (asked == null) {
+                final TLRPC.TL_error cancelled = new TLRPC.TL_error();
+                cancelled.code = -3000;
+                cancelled.text = "MARGELET_PLUGIN_CANCELLED";
+                if (onComplete != null) {
+                    Utilities.stageQueue.postRunnable(() -> onComplete.run(null, cancelled));
+                } else if (onCompleteTimestamp != null) {
+                    Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(null, cancelled, 0));
+                }
+                return;
+            }
+            object = asked instanceof TLObject ? (TLObject) asked : original;
+        } else {
+            object = original;
+        }
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }
@@ -457,6 +478,12 @@ public class ConnectionsManager extends BaseController {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("java received " + resp + (error != null ? " error = " + error : "") + " messageId = 0x" + Long.toHexString(requestMsgId));
                         FileLog.dumpResponseAndRequest(currentAccount, object, resp, error, requestMsgId, finalStartRequestTime, requestToken);
+                    }
+                    // Margelet: ответ проходит через плагины до того, как его
+                    // увидит приложение; null от них — ответа будто не было.
+                    if (org.telegram.margelet.MargeletHooks.hasAnswer() && resp != null) {
+                        Object answered = org.telegram.margelet.MargeletHooks.answering(object, resp, error);
+                        resp = answered == null ? null : answered instanceof TLObject ? (TLObject) answered : resp;
                     }
                     final TLObject finalResponse = resp;
                     final TLRPC.TL_error finalError = error;

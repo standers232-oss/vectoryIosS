@@ -13833,6 +13833,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
 
+        // строчки плагинов: margelet.menu("drawer", ...)
+        final List<org.telegram.margelet.MargeletHooks.Button> pluginItems =
+                org.telegram.margelet.MargeletHooks.menu(org.telegram.margelet.MargeletHooks.DRAWER);
+        if (!pluginItems.isEmpty()) {
+            io.addGap();
+            for (int i = 0; i < pluginItems.size(); i++) {
+                final int index = i;
+                io.add(R.drawable.msg_settings_old, pluginItems.get(i).title, () ->
+                        org.telegram.margelet.MargeletHooks.menuClicked(org.telegram.margelet.MargeletHooks.DRAWER, index, this, null));
+            }
+        }
+
         io.show();
         io.setTranslationY(-dp(64));
     }
