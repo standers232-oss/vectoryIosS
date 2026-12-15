@@ -3,8 +3,10 @@ apply plugin: 'org.telegram.build-app-plugin'
 apply plugin: 'com.chaquo.python'
 
 repositories {
-    mavenCentral()
+    maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
+    maven { url 'https://chaquo.com/maven' }
     google()
+    mavenCentral()
 }
 
 configurations {
