@@ -37,6 +37,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
@@ -272,6 +273,12 @@ public final class PrivateGramWalletHelper {
         return bmp;
     }
 
+    private static TL_stories.MediaAreaCoordinates metaCoordinates(int slot) {
+        TL_stories.TL_mediaAreaCoordinates c = new TL_stories.TL_mediaAreaCoordinates();
+        c.x = slot;
+        return c;
+    }
+
     public static void appendSyncMetaStickers(Context ctx, TL_wallet.setCardStickers req) {
         if (ctx == null || req == null) return;
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -279,14 +286,14 @@ public final class PrivateGramWalletHelper {
         if (theme > 0) {
             TL_wallet.inputWalletCardSticker st = new TL_wallet.inputWalletCardSticker();
             st.nft_address = "pgstyle:" + theme;
-            st.coordinates = "0";
+            st.coordinates = metaCoordinates(0);
             req.stickers.add(st);
         }
         String bgUrl = prefs.getString(KEY_BG_URL, "");
         if (!TextUtils.isEmpty(bgUrl)) {
             TL_wallet.inputWalletCardSticker st = new TL_wallet.inputWalletCardSticker();
             st.nft_address = "pgbg:" + bgUrl;
-            st.coordinates = "0";
+            st.coordinates = metaCoordinates(0);
             req.stickers.add(st);
         }
         ArrayList<StickerEntry> list = loadStickerEntries(prefs);
@@ -295,7 +302,7 @@ public final class PrivateGramWalletHelper {
             if (entry != null && !TextUtils.isEmpty(entry.encodedDoc)) {
                 TL_wallet.inputWalletCardSticker st = new TL_wallet.inputWalletCardSticker();
                 st.nft_address = "pgdoc:" + entry.docId + "|" + entry.encodedDoc;
-                st.coordinates = String.valueOf(i);
+                st.coordinates = metaCoordinates(i);
                 req.stickers.add(st);
             }
         }
@@ -320,7 +327,7 @@ public final class PrivateGramWalletHelper {
                     if (cs.nft.address.startsWith("pg")) continue;
                     TL_wallet.inputWalletCardSticker in = new TL_wallet.inputWalletCardSticker();
                     in.nft_address = cs.nft.address;
-                    in.coordinates = TextUtils.isEmpty(cs.coordinates) ? "" : cs.coordinates;
+                    in.coordinates = cs.coordinates != null ? cs.coordinates : metaCoordinates(0);
                     req.stickers.add(in);
                 }
             }
