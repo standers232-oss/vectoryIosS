@@ -3589,12 +3589,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             oldWalletsButtonText.setText(formatWalletNoticeBalance(previousWalletsBalance, R.string.WalletOldWalletsBalance));
         }
         walletTopPanel.setViewVisible(oldWalletsButton, showOldWallets, animated);
-        final long earningsBalance = StarsController.getTonInstance(currentAccount).getBalance().amount;
-        final boolean showEarnings = earningsBalance > 500_000_000L;
-        if (showEarnings) {
-            gramEarningsButtonText.setText(formatWalletNoticeBalance(earningsBalance, R.string.WalletGramEarningsBalance));
-        }
-        walletTopPanel.setViewVisible(gramEarningsButton, showEarnings, animated);
+        walletTopPanel.setViewVisible(gramEarningsButton, false, false);
     }
 
     @Override

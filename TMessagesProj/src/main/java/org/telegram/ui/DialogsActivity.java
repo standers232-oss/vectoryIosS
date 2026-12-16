@@ -2901,6 +2901,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 observersGroup.add(NotificationCenter.dialogsUnreadCounterChanged);
             }
             observersGroup
+                .addGlobal(NotificationCenter.reloadInterface)
                 .add(NotificationCenter.dialogsNeedReload)
                 .add(NotificationCenter.dialogFiltersUpdated)
                 .add(NotificationCenter.updateInterfaces)
@@ -3895,7 +3896,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     } else if (onlySelect || folderId != 0 || communityId != 0) {
                         finishFragment();
                     } else if (PrivateGramSettingsActivity.isOldTelegramUi()) {
-                        showItemOptions();
+                        showItemOptions(actionBar != null && actionBar.getBackButton() != null ? actionBar.getBackButton() : optionsItem);
                     }
                 } else if (id == 1) {
                     if (getParentActivity() == null) {
@@ -10610,6 +10611,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             dialogsLoaded[currentAccount] = false;
         } else if (id == NotificationCenter.encryptedChatUpdated) {
             updateVisibleRows(0);
+        } else if (id == NotificationCenter.reloadInterface) {
+            applyUiMode();
         } else if (id == NotificationCenter.contactsDidLoad) {
             if (viewPages == null || dialogsListFrozen) {
                 return;
@@ -13675,7 +13678,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void showItemOptions() {
-        ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
+        showItemOptions(optionsItem);
+    }
+
+    private void showItemOptions(View anchor) {
+        final View targetAnchor = anchor != null ? anchor : optionsItem;
+        if (targetAnchor == null) return;
+        ItemOptions io = ItemOptions.makeOptions(this, targetAnchor);
+        final boolean fromLeftButton = actionBar != null && targetAnchor == actionBar.getBackButton();
+        if (fromLeftButton) {
+            io.setGravity(Gravity.LEFT);
+        }
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
         io.setDimAlpha(0x08);
 
@@ -13863,7 +13876,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         io.show();
-        io.setTranslationY(-dp(64));
+        if (!fromLeftButton) {
+            io.setTranslationY(-dp(64));
+        }
     }
 
     @Override
@@ -14518,6 +14533,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.setBackButtonDrawable(oldMode ? new MenuDrawable() : null);
             actionBar.getTitlesContainer().setTranslationX(hasMainTabs ? dp(4) : 0);
         }
+        checkUi_chatListViewPaddingsBottom();
         updateFloatingButtonOffset();
     }
 

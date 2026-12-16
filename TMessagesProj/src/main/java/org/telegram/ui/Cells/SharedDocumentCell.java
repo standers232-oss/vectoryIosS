@@ -255,22 +255,55 @@ public class SharedDocumentCell extends FrameLayout implements DownloadControlle
         drawDownloadIcon = value;
     }
 
+    private static boolean isPluginFileName(String name) {
+        if (name == null) return false;
+        String lower = name.toLowerCase(java.util.Locale.US);
+        return lower.endsWith(".plugin") || lower.endsWith(".pgplug") || lower.endsWith(".marp");
+    }
+
+    private void applyPluginOrDefaultPlaceholder(String fileName, String mimeOrExt, int resId) {
+        if (resId != 0) {
+            placeholderImageView.setVisibility(INVISIBLE);
+            placeholderImageView.setBackground(null);
+            placeholderImageView.setColorFilter(null);
+            placeholderImageView.setPadding(0, 0, 0, 0);
+            placeholderImageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            return;
+        }
+        placeholderImageView.setVisibility(VISIBLE);
+        if (isPluginFileName(fileName)) {
+            extTextView.setVisibility(GONE);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    new int[]{0xFF7E57C2, 0xFF5E35B1}
+            );
+            bg.setCornerRadius(AndroidUtilities.dp(8));
+            placeholderImageView.setBackground(bg);
+            placeholderImageView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            int pad = AndroidUtilities.dp(8);
+            placeholderImageView.setPadding(pad, pad, pad, pad);
+            placeholderImageView.setColorFilter(0xFFFFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
+            placeholderImageView.setImageResource(R.drawable.margy_ic_extension);
+        } else {
+            placeholderImageView.setBackground(null);
+            placeholderImageView.setColorFilter(null);
+            placeholderImageView.setPadding(0, 0, 0, 0);
+            placeholderImageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            placeholderImageView.setImageResource(AndroidUtilities.getThumbForNameOrMime(fileName, mimeOrExt, false));
+        }
+    }
+
     public void setTextAndValueAndTypeAndThumb(String text, String value, String type, String thumb, int resId, boolean divider) {
         nameTextView.setText(text);
         dateTextView.setText(value);
-        if (type != null) {
+        if (type != null && !isPluginFileName(text)) {
             extTextView.setVisibility(VISIBLE);
             extTextView.setText(type.toLowerCase());
         } else {
             extTextView.setVisibility(INVISIBLE);
         }
         needDivider = divider;
-        if (resId == 0) {
-            placeholderImageView.setImageResource(AndroidUtilities.getThumbForNameOrMime(text, type, false));
-            placeholderImageView.setVisibility(VISIBLE);
-        } else {
-            placeholderImageView.setVisibility(INVISIBLE);
-        }
+        applyPluginOrDefaultPlaceholder(text, type, resId);
         if (thumb != null || resId != 0) {
             if (thumb != null) {
                 if (viewType != VIEW_TYPE_CACHE) {
@@ -440,10 +473,9 @@ public class SharedDocumentCell extends FrameLayout implements DownloadControlle
                 nameTextView.setText(name);
             }
 
-            placeholderImageView.setVisibility(VISIBLE);
             extTextView.setVisibility(VISIBLE);
-            placeholderImageView.setImageResource(AndroidUtilities.getThumbForNameOrMime(fileName, document.mime_type, false));
             extTextView.setText((idx = fileName.lastIndexOf('.')) == -1 ? "" : fileName.substring(idx + 1).toLowerCase());
+            applyPluginOrDefaultPlaceholder(fileName, document.mime_type, 0);
             TLRPC.PhotoSize bigthumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 320);
             TLRPC.PhotoSize thumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 40);
             if (thumb == bigthumb) {

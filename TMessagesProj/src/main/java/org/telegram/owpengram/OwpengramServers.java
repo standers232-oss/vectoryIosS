@@ -16,6 +16,8 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.LoginActivity;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -94,7 +96,7 @@ public class OwpengramServers {
         OwpengramServer s = new OwpengramServer();
         s.id                 = ID_OWPENGRAM;
         s.name               = "PrivateGram";
-        s.description        = "PrivateGram Server (privategram.duckdns.org)";
+        s.description        = "Официальный сервер PrivateGram";
         s.host               = DEFAULT_HOST;
         s.port               = DEFAULT_PORT;
         s.isOfficial         = true;
@@ -130,9 +132,7 @@ public class OwpengramServers {
 
     public static List<OwpengramServer> listServers() {
         List<OwpengramServer> result = new ArrayList<>();
-        result.add(telegramServer());
         result.add(owpengramServer());
-        result.addAll(loadCustomServers());
         return result;
     }
 
@@ -217,19 +217,30 @@ public class OwpengramServers {
     // --- Account - server binding ---
 
     public static String getServerIdForAccount(int accountNum) {
-        return getPrefs().getString(KEY_ACCOUNT_SERVER + accountNum, null);
+        return ID_OWPENGRAM;
     }
 
     public static void setServerForAccount(String serverId, int accountNum) {
-        getPrefs().edit().putString(KEY_ACCOUNT_SERVER + accountNum, serverId).apply();
+        getPrefs().edit().putString(KEY_ACCOUNT_SERVER + accountNum, ID_OWPENGRAM).apply();
     }
 
     public static OwpengramServer getServerForAccount(int accountNum) {
-        return getServerById(getServerIdForAccount(accountNum));
+        return owpengramServer();
     }
 
     public static boolean hasServerForAccount(int accountNum) {
-        return getServerIdForAccount(accountNum) != null;
+        return true;
+    }
+
+    public static BaseFragment createLoginFragmentForAccount(int targetAccount) {
+        final int acc = targetAccount >= 0 ? targetAccount : UserConfig.selectedAccount;
+        OwpengramServer server = owpengramServer();
+        setServerForAccount(server.id, acc);
+        applyServerToAccount(server, acc, true);
+        ConnectionsManager.getInstance(acc).resumeNetworkMaybe();
+        return (targetAccount >= 0 && targetAccount != UserConfig.selectedAccount)
+                ? new LoginActivity(targetAccount)
+                : new LoginActivity();
     }
 
     /**
@@ -503,8 +514,7 @@ public class OwpengramServers {
      * the main app header so it shows the current server instead of "Telegram".
      */
     public static String serverNameForAccount(int accountNum) {
-        OwpengramServer s = getServerForAccount(accountNum);
-        return (s != null) ? s.name : null;
+        return "PrivateGram";
     }
 
     // --- Account limits (mirrors desktop: premium cap is Telegram-only) ---

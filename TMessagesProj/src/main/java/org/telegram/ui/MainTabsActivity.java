@@ -200,6 +200,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
+                if (PrivateGramSettingsActivity.isOldTelegramUi()) {
+                    return navigationBarHeight;
+                }
                 return navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN);
             }
         };
@@ -671,7 +674,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 // is enforced per-server (Telegram only) in ServerSelectFragment.
                 int availableAccount = org.telegram.owpengram.OwpengramServers.firstFreeAccountSlot();
                 if (availableAccount >= 0) {
-                    presentFragment(new ServerSelectFragment(availableAccount));
+                    presentFragment(org.telegram.owpengram.OwpengramServers.createLoginFragmentForAccount(availableAccount));
                 } else {
                     showDialog(new LimitReachedBottomSheet(this, getContext(), TYPE_ACCOUNTS, currentAccount, null));
                 }
@@ -962,6 +965,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private boolean canScrollInternal(MotionEvent ev, boolean forward) {
+        if (PrivateGramSettingsActivity.isOldTelegramUi()) {
+            return false;
+        }
         if (!org.telegram.margelet.MargyMusic.musicTab() && viewPager != null) {
             final int current = viewPager.getCurrentPosition();
             if (forward && current == POSITION_MUSIC - 1 || !forward && current == POSITION_MUSIC + 1) {
@@ -1083,6 +1089,25 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         } else if (id == NotificationCenter.contactsPermissionBadgeCheck) {
             checkContactsTabBadge();
+        } else if (id == NotificationCenter.reloadInterface) {
+            final boolean oldUi = PrivateGramSettingsActivity.isOldTelegramUi();
+            if (oldUi && viewPager != null && viewPager.getCurrentPosition() != POSITION_CHATS) {
+                viewPager.scrollToPosition(POSITION_CHATS);
+            }
+            if (dialogsActivity != null) {
+                dialogsActivity.applyUiMode();
+            }
+            final boolean m3 = org.telegram.margelet.MargyYou.on();
+            if (tabs != null) {
+                for (GlassTabView tab : tabs) {
+                    if (tab != null) tab.setMaterialPill(m3);
+                }
+            }
+            if (musicTab != null) {
+                musicTab.setMaterialPill(m3);
+            }
+            checkUi_tabsPosition();
+            checkUi_fadeView();
         }
     }
 
@@ -1102,7 +1127,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             .add(NotificationCenter.contactsPermissionBadgeCheck)
             .addGlobal(NotificationCenter.appUpdateAvailable)
             .addGlobal(NotificationCenter.appUpdateLoading)
-            .addGlobal(NotificationCenter.needSetDayNightTheme);
+            .addGlobal(NotificationCenter.needSetDayNightTheme)
+            .addGlobal(NotificationCenter.reloadInterface);
 
         return super.onFragmentCreate();
     }

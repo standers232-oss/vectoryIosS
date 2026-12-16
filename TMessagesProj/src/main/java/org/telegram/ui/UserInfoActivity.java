@@ -65,7 +65,6 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
 import org.telegram.ui.Components.UniversalRecyclerView;
-import org.telegram.ui.ServerSelectFragment;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -494,7 +493,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             // enforced per-server (Telegram only) in ServerSelectFragment.
             int availableAccount = org.telegram.owpengram.OwpengramServers.firstFreeAccountSlot();
             if (availableAccount >= 0) {
-                presentFragment(new ServerSelectFragment(availableAccount));
+                presentFragment(org.telegram.owpengram.OwpengramServers.createLoginFragmentForAccount(availableAccount));
             } else {
                 showDialog(new LimitReachedBottomSheet(this, getContext(), TYPE_ACCOUNTS, currentAccount, null));
             }

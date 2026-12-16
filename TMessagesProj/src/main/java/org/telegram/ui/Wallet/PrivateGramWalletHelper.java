@@ -4,14 +4,16 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.HorizontalScrollView;
@@ -20,32 +22,49 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DocumentObject;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.LaunchActivity;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class PrivateGramWalletHelper {
 
     private static final String PREFS = "gram_card_prefs";
     private static final String KEY_THEME = "card_theme";
+    private static final String KEY_BG_URL = "card_bg_url";
     private static final String KEY_STICKERS_V2 = "card_stickers_docs";
+    private static final String CARD_BG_UPLOAD_URL = "https://privategram.duckdns.org/pg/card-bg";
     private static final int MAX_STICKERS = 4;
+    private static final ConcurrentHashMap<String, Bitmap> BG_CACHE = new ConcurrentHashMap<>();
 
     private static final String[] THEME_NAMES = new String[]{
             "Стандартный (Telegram)",
@@ -85,22 +104,237 @@ public final class PrivateGramWalletHelper {
         if (ctx == null) return;
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int theme = prefs.getInt(KEY_THEME, 0);
+        String bgUrl = prefs.getString(KEY_BG_URL, "");
         applyCardStyle(card, theme);
-        applySavedStickers(card, prefs);
+        applyCardBackground(card, bgUrl);
+        renderStickerEntries(card, loadStickerEntries(prefs));
+    }
+
+    public static void applyProfileCard(WalletCardComponent card, int account, TLRPC.User user, TL_wallet.card profileCard, boolean isSelf) {
+        if (card == null) return;
+        int remoteTheme = 0;
+        String remoteBgUrl = null;
+        ArrayList<StickerEntry> remoteStickers = new ArrayList<>();
+        boolean hasRemoteMeta = false;
+        if (profileCard != null && profileCard.stickers != null) {
+            for (TL_wallet.cardSticker cs : profileCard.stickers) {
+                if (cs == null || cs.nft == null || TextUtils.isEmpty(cs.nft.address)) continue;
+                String addr = cs.nft.address;
+                if (addr.startsWith("pgstyle:")) {
+                    hasRemoteMeta = true;
+                    try {
+                        remoteTheme = Integer.parseInt(addr.substring("pgstyle:".length()).trim());
+                    } catch (Throwable ignored) {
+                    }
+                } else if (addr.startsWith("pgbg:")) {
+                    hasRemoteMeta = true;
+                    remoteBgUrl = addr.substring("pgbg:".length()).trim();
+                } else if (addr.startsWith("pgdoc:")) {
+                    hasRemoteMeta = true;
+                    String payload = addr.substring("pgdoc:".length());
+                    int sep = payload.indexOf('|');
+                    if (sep > 0) {
+                        try {
+                            long docId = Long.parseLong(payload.substring(0, sep));
+                            String b64 = payload.substring(sep + 1);
+                            TLRPC.Document doc = deserializeDocument(b64);
+                            if (doc != null && remoteStickers.size() < MAX_STICKERS) {
+                                remoteStickers.add(new StickerEntry(docId, b64, doc));
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }
+        }
+        if (isSelf) {
+            Context ctx = card.getContext();
+            SharedPreferences prefs = ctx != null ? ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE) : null;
+            int localTheme = prefs != null ? prefs.getInt(KEY_THEME, 0) : 0;
+            String localBg = prefs != null ? prefs.getString(KEY_BG_URL, "") : "";
+            ArrayList<StickerEntry> localStickers = prefs != null ? loadStickerEntries(prefs) : new ArrayList<>();
+            boolean hasLocalCustom = localTheme > 0 || !TextUtils.isEmpty(localBg) || !localStickers.isEmpty();
+            if (!hasRemoteMeta && hasLocalCustom && ctx != null) {
+                applySavedCardStyle(card);
+                syncOwnCardToServer(ctx);
+                return;
+            }
+            if (hasRemoteMeta && !hasLocalCustom && prefs != null) {
+                prefs.edit()
+                        .putInt(KEY_THEME, remoteTheme)
+                        .putString(KEY_BG_URL, remoteBgUrl != null ? remoteBgUrl : "")
+                        .apply();
+                if (!remoteStickers.isEmpty() && ctx != null) {
+                    saveStickerEntries(ctx, remoteStickers);
+                }
+            }
+            applySavedCardStyle(card);
+            return;
+        }
+        applyCardStyle(card, remoteTheme);
+        applyCardBackground(card, remoteBgUrl);
+        renderStickerEntries(card, remoteStickers);
     }
 
     public static void applyCardStyle(WalletCardComponent card, int theme) {
         if (card == null) return;
         FrameLayout face = card.getFrontFace();
-        if (face == null) return;
-        if (theme <= 0 || theme >= THEME_COLORS.length || THEME_COLORS[theme] == null) {
+        if (face != null) {
             face.setBackground(null);
+        }
+        if (theme <= 0 || theme >= THEME_COLORS.length || THEME_COLORS[theme] == null) {
+            card.setCustomThemeColors(null);
             return;
         }
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, THEME_COLORS[theme]);
-        bg.setCornerRadius(dp(16));
-        bg.setStroke(dp(1), 0x26FFFFFF);
-        face.setBackground(bg);
+        card.setCustomThemeColors(THEME_COLORS[theme]);
+    }
+
+    public static void applyCardBackground(WalletCardComponent card, String url) {
+        if (card == null) return;
+        if (TextUtils.isEmpty(url)) {
+            card.setTag(R.id.fit_width_tag, null);
+            card.setCustomBackgroundBitmap(null);
+            return;
+        }
+        card.setTag(R.id.fit_width_tag, url);
+        Bitmap cached = BG_CACHE.get(url);
+        if (cached != null && !cached.isRecycled()) {
+            card.setCustomBackgroundBitmap(cached);
+            return;
+        }
+        card.setCustomBackgroundBitmap(null);
+        Utilities.globalQueue.postRunnable(() -> {
+            Bitmap loaded = loadRemoteOrFileBitmap(url);
+            if (loaded != null) {
+                BG_CACHE.put(url, loaded);
+                AndroidUtilities.runOnUIThread(() -> {
+                    Object tag = card.getTag(R.id.fit_width_tag);
+                    if (tag instanceof String && url.equals(tag)) {
+                        card.setCustomBackgroundBitmap(loaded);
+                    }
+                });
+            }
+        });
+    }
+
+    private static Bitmap loadRemoteOrFileBitmap(String urlStr) {
+        try {
+            if (urlStr.startsWith("http://") || urlStr.startsWith("https://")) {
+                HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(15000);
+                conn.setDoInput(true);
+                if (conn.getResponseCode() == 200) {
+                    try (InputStream is = conn.getInputStream()) {
+                        return decodeSampledBitmap(readStreamBytes(is), 1200, 730);
+                    }
+                }
+            } else {
+                return BitmapFactory.decodeFile(urlStr);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return null;
+    }
+
+    private static byte[] readStreamBytes(InputStream is) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = is.read(buf)) > 0) {
+            out.write(buf, 0, n);
+            if (out.size() > 6 * 1024 * 1024) break;
+        }
+        return out.toByteArray();
+    }
+
+    private static Bitmap decodeSampledBitmap(byte[] data, int maxW, int maxH) {
+        if (data == null || data.length == 0) return null;
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+        int sample = 1;
+        while (opts.outWidth / sample > maxW * 2 || opts.outHeight / sample > maxH * 2) {
+            sample *= 2;
+        }
+        opts.inJustDecodeBounds = false;
+        opts.inSampleSize = sample;
+        Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+        if (bmp != null && (bmp.getWidth() > maxW || bmp.getHeight() > maxH)) {
+            float s = Math.min(maxW / (float) bmp.getWidth(), maxH / (float) bmp.getHeight());
+            int nw = Math.max(1, Math.round(bmp.getWidth() * s));
+            int nh = Math.max(1, Math.round(bmp.getHeight() * s));
+            Bitmap scaled = Bitmap.createScaledBitmap(bmp, nw, nh, true);
+            if (scaled != bmp) bmp.recycle();
+            return scaled;
+        }
+        return bmp;
+    }
+
+    public static void appendSyncMetaStickers(Context ctx, TL_wallet.setCardStickers req) {
+        if (ctx == null || req == null) return;
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        int theme = prefs.getInt(KEY_THEME, 0);
+        if (theme > 0) {
+            TL_wallet.inputWalletCardSticker st = new TL_wallet.inputWalletCardSticker();
+            st.nft_address = "pgstyle:" + theme;
+            st.coordinates = "0";
+            req.stickers.add(st);
+        }
+        String bgUrl = prefs.getString(KEY_BG_URL, "");
+        if (!TextUtils.isEmpty(bgUrl)) {
+            TL_wallet.inputWalletCardSticker st = new TL_wallet.inputWalletCardSticker();
+            st.nft_address = "pgbg:" + bgUrl;
+            st.coordinates = "0";
+            req.stickers.add(st);
+        }
+        ArrayList<StickerEntry> list = loadStickerEntries(prefs);
+        for (int i = 0; i < list.size() && i < MAX_STICKERS; i++) {
+            StickerEntry entry = list.get(i);
+            if (entry != null && !TextUtils.isEmpty(entry.encodedDoc)) {
+                TL_wallet.inputWalletCardSticker st = new TL_wallet.inputWalletCardSticker();
+                st.nft_address = "pgdoc:" + entry.docId + "|" + entry.encodedDoc;
+                st.coordinates = String.valueOf(i);
+                req.stickers.add(st);
+            }
+        }
+    }
+
+    public static void syncOwnCardToServer(Context ctx) {
+        if (ctx == null) return;
+        final int account = UserConfig.selectedAccount;
+        if (!UserConfig.getInstance(account).isClientActivated()) return;
+        final long selfId = UserConfig.getInstance(account).getClientUserId();
+        final MessagesController mc = MessagesController.getInstance(account);
+        TLRPC.UserFull full = mc.getUserFull(selfId);
+
+        TL_wallet.setCardStickers req = new TL_wallet.setCardStickers();
+        if (full != null && full.wallet_card != null) {
+            if (full.wallet_card.bg_nft_item != null && !TextUtils.isEmpty(full.wallet_card.bg_nft_item.address)) {
+                req.bg_nft_address = full.wallet_card.bg_nft_item.address;
+            }
+            if (full.wallet_card.stickers != null) {
+                for (TL_wallet.cardSticker cs : full.wallet_card.stickers) {
+                    if (cs == null || cs.nft == null || TextUtils.isEmpty(cs.nft.address)) continue;
+                    if (cs.nft.address.startsWith("pg")) continue;
+                    TL_wallet.inputWalletCardSticker in = new TL_wallet.inputWalletCardSticker();
+                    in.nft_address = cs.nft.address;
+                    in.coordinates = TextUtils.isEmpty(cs.coordinates) ? "" : cs.coordinates;
+                    req.stickers.add(in);
+                }
+            }
+        }
+        appendSyncMetaStickers(ctx, req);
+        ConnectionsManager.getInstance(account).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (result, error) -> {
+            if (result != null) {
+                TLRPC.UserFull f = mc.getUserFull(selfId);
+                if (f != null) {
+                    f.wallet_card = result;
+                    f.flags2 |= 1024;
+                }
+            }
+        });
     }
 
     private static final class StickerEntry {
@@ -182,10 +416,15 @@ public final class PrivateGramWalletHelper {
 
     public static void applySavedStickers(WalletCardComponent card, SharedPreferences prefs) {
         if (card == null || prefs == null) return;
+        renderStickerEntries(card, loadStickerEntries(prefs));
+    }
+
+    private static void renderStickerEntries(WalletCardComponent card, List<StickerEntry> stickers) {
+        if (card == null) return;
         FrameLayout layer = card.getPgStickersLayer();
         if (layer == null) return;
         layer.removeAllViews();
-        ArrayList<StickerEntry> stickers = loadStickerEntries(prefs);
+        if (stickers == null) return;
         for (int i = 0; i < stickers.size() && i < STICKER_SLOTS.length; i++) {
             TLRPC.Document doc = stickers.get(i).document;
             if (doc == null) continue;
@@ -211,22 +450,99 @@ public final class PrivateGramWalletHelper {
         b.setTitle("Кастомизация карточки Gram");
         b.setItems(new String[]{
                 "Цвет и градиент карточки",
+                "Свой фон (фото)",
+                "Убрать свой фон",
                 "Стикеры из моих наборов (до 4)",
                 "Сбросить оформление"
         }, (d, which) -> {
             if (which == 0) {
                 showThemePicker(ctx, card);
             } else if (which == 1) {
+                pickAndUploadCardBackground(ctx, card);
+            } else if (which == 2) {
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_BG_URL).apply();
+                if (card != null) applyCardBackground(card, null);
+                syncOwnCardToServer(ctx);
+                Toast.makeText(ctx, "Фон карточки убран", Toast.LENGTH_SHORT).show();
+            } else if (which == 3) {
                 showStickerPicker(ctx, card);
             } else {
                 SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-                prefs.edit().remove(KEY_THEME).remove(KEY_STICKERS_V2).apply();
+                prefs.edit().remove(KEY_THEME).remove(KEY_BG_URL).remove(KEY_STICKERS_V2).apply();
                 if (card != null) applySavedCardStyle(card);
+                syncOwnCardToServer(ctx);
                 Toast.makeText(ctx, "Оформление карточки сброшено", Toast.LENGTH_SHORT).show();
             }
         });
         b.setNegativeButton(LocaleController.getString(R.string.Close), null);
         b.show();
+    }
+
+    private static void pickAndUploadCardBackground(Context ctx, WalletCardComponent card) {
+        LaunchActivity.startCardBgPicker(uri -> {
+            if (uri == null) return;
+            Toast.makeText(ctx, "Загрузка фона карточки...", Toast.LENGTH_SHORT).show();
+            Utilities.globalQueue.postRunnable(() -> {
+                try {
+                    byte[] raw;
+                    try (InputStream is = ctx.getContentResolver().openInputStream(uri)) {
+                        if (is == null) return;
+                        raw = readStreamBytes(is);
+                    }
+                    Bitmap bmp = decodeSampledBitmap(raw, 1200, 730);
+                    if (bmp == null) {
+                        AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Не удалось прочитать изображение", Toast.LENGTH_SHORT).show());
+                        return;
+                    }
+                    ByteArrayOutputStream jpegOut = new ByteArrayOutputStream();
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 88, jpegOut);
+                    byte[] jpeg = jpegOut.toByteArray();
+
+                    String uploadedUrl = uploadCardBgMultipart(jpeg);
+                    if (TextUtils.isEmpty(uploadedUrl)) {
+                        AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Ошибка загрузки фона на сервер", Toast.LENGTH_SHORT).show());
+                        return;
+                    }
+                    BG_CACHE.put(uploadedUrl, bmp);
+                    ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_BG_URL, uploadedUrl).apply();
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (card != null) {
+                            card.setTag(R.id.fit_width_tag, uploadedUrl);
+                            card.setCustomBackgroundBitmap(bmp);
+                        }
+                        syncOwnCardToServer(ctx);
+                        Toast.makeText(ctx, "Фон карточки обновлён и виден всем", Toast.LENGTH_SHORT).show();
+                    });
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Ошибка: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                }
+            });
+        });
+    }
+
+    private static String uploadCardBgMultipart(byte[] jpegBytes) throws Exception {
+        String boundary = "----pgbg" + System.currentTimeMillis();
+        HttpURLConnection conn = (HttpURLConnection) new URL(CARD_BG_UPLOAD_URL).openConnection();
+        conn.setRequestMethod("POST");
+        conn.setDoOutput(true);
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(25000);
+        conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+        try (OutputStream os = conn.getOutputStream()) {
+            String header = "--" + boundary + "\r\n"
+                    + "Content-Disposition: form-data; name=\"file\"; filename=\"card_bg.jpg\"\r\n"
+                    + "Content-Type: image/jpeg\r\n\r\n";
+            os.write(header.getBytes(StandardCharsets.UTF_8));
+            os.write(jpegBytes);
+            os.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        }
+        int code = conn.getResponseCode();
+        InputStream stream = code >= 200 && code < 400 ? conn.getInputStream() : conn.getErrorStream();
+        if (stream == null) return null;
+        String resp = new String(readStreamBytes(stream), StandardCharsets.UTF_8);
+        JSONObject obj = new JSONObject(resp);
+        return obj.optBoolean("ok") ? obj.optString("url", null) : null;
     }
 
     private static void showThemePicker(Context ctx, WalletCardComponent card) {
@@ -240,7 +556,8 @@ public final class PrivateGramWalletHelper {
         b.setItems(labels, (dialog, which) -> {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_THEME, which).apply();
             if (card != null) applyCardStyle(card, which);
-            Toast.makeText(ctx, "Цвет обновлён", Toast.LENGTH_SHORT).show();
+            syncOwnCardToServer(ctx);
+            Toast.makeText(ctx, "Цвет обновлён и виден всем", Toast.LENGTH_SHORT).show();
         });
         b.show();
     }
@@ -355,6 +672,7 @@ public final class PrivateGramWalletHelper {
                 iv.setOnClickListener(v -> {
                     removeDocId(selected, entry.docId);
                     saveStickerEntries(ctx, selected);
+                    syncOwnCardToServer(ctx);
                     if (card != null) applySavedStickers(card, prefs);
                     refreshSelectedRef[0].run();
                 });
@@ -425,6 +743,7 @@ public final class PrivateGramWalletHelper {
                         }
                     }
                     saveStickerEntries(ctx, selected);
+                    syncOwnCardToServer(ctx);
                     if (card != null) applySavedStickers(card, prefs);
                     refreshSelectedRef[0].run();
                     renderGridRef[0].run();
@@ -446,6 +765,7 @@ public final class PrivateGramWalletHelper {
         b.setNeutralButton("Убрать все", (d, w) -> {
             selected.clear();
             saveStickerEntries(ctx, selected);
+            syncOwnCardToServer(ctx);
             if (card != null) applySavedStickers(card, prefs);
             Toast.makeText(ctx, "Стикеры убраны", Toast.LENGTH_SHORT).show();
         });

@@ -98,6 +98,7 @@ class MenuItemType(enum.Enum):
 # их место меню -> наше
 _МЕСТА = {
     "chat_action_menu": "chat", "chat": "chat",
+    "chat_attach_menu": "chat",
     "profile_action_menu": "profile", "profile": "profile",
     "message_context_menu": "message", "message": "message",
     "drawer_menu": "drawer", "main_menu": "drawer", "drawer": "drawer",

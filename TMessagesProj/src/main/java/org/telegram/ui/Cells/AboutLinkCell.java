@@ -152,7 +152,8 @@ public class AboutLinkCell extends FrameLayout {
                 if (wasPressed != pressed) {
                     invalidate();
                 }
-                return pressed || super.onTouchEvent(event);
+                boolean superHandled = super.onTouchEvent(event);
+                return pressed || superHandled;
             }
 
             @Override
@@ -170,11 +171,16 @@ public class AboutLinkCell extends FrameLayout {
         showMoreTextView.setMaxLines(1);
         showMoreTextView.setSingleLine(true);
         showMoreTextView.setText(LocaleController.getString(R.string.DescriptionMore));
+        showMoreTextView.setClickable(true);
         showMoreTextView.setOnClickListener(e -> {
             updateCollapse(true, true);
         });
-        showMoreTextView.setPadding(dp(2), 0, dp(2), 0);
+        showMoreTextView.setPadding(dp(4), dp(2), dp(4), dp(2));
         showMoreTextBackgroundView = new FrameLayout(context);
+        showMoreTextBackgroundView.setClickable(true);
+        showMoreTextBackgroundView.setOnClickListener(e -> {
+            updateCollapse(true, true);
+        });
         showMoreBackgroundDrawable = context.getResources().getDrawable(R.drawable.gradient_left).mutate();
         showMoreBackgroundDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), PorterDuff.Mode.MULTIPLY));
         showMoreTextBackgroundView.setBackground(showMoreBackgroundDrawable);

@@ -224,7 +224,7 @@ public class ProfileWalletCardDialog extends Dialog {
         card = new WalletCardComponent(getContext());
         card.setDiamondOnCard(true);
         card.setProfileCard(fragment.getCurrentAccount(), user, profileCard);
-        PrivateGramWalletHelper.applySavedCardStyle(card);
+        PrivateGramWalletHelper.applyProfileCard(card, fragment.getCurrentAccount(), user, profileCard, isSelf);
         card.setCardOnClickListener(v -> {
             if (isSelf && !dismissing) {
                 WalletActivity.openWalletQRAlert(getContext(), fragment.getCurrentAccount(), fragment.getResourceProvider());
@@ -287,7 +287,7 @@ public class ProfileWalletCardDialog extends Dialog {
             customizeButton.setUseWrapContent(true);
             customizeButton.setPadding(dp(20), 0, dp(20), 0);
             customizeButton.setRoundRadius(21);
-            customizeButton.setText("✨ Стиль и стикеры карточки", false);
+            customizeButton.setText("Стиль и фон карточки", false);
             android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
                     new int[]{0xE63B82F6, 0xE66366F1}

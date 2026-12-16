@@ -3,6 +3,7 @@ package org.telegram.ui.Wallet;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -394,7 +395,36 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
         canvas.restore();
     }
 
+    public void setCustomThemeColors(int[] colors) {
+        if (cardView instanceof WalletCard2DView) {
+            ((WalletCard2DView) cardView).setCustomThemeColors(colors);
+        }
+    }
+
+    public void setCustomBackgroundBitmap(Bitmap bitmap) {
+        if (cardView instanceof WalletCard2DView) {
+            ((WalletCard2DView) cardView).setCustomBackgroundBitmap(bitmap);
+        }
+        hasCustomBgShadow = bitmap != null;
+        if (hasCustomBgShadow) {
+            if (balanceStickerShadow < 0.85f) balanceStickerShadow = 0.85f;
+            if (holderStickerShadow < 0.85f) holderStickerShadow = 0.85f;
+            if (numberStickerShadow < 0.85f) numberStickerShadow = 0.85f;
+        }
+        balanceView.invalidate();
+        usdBalanceView.invalidate();
+        cardHolderView.invalidate();
+        cardNumberView.invalidate();
+    }
+
+    private boolean hasCustomBgShadow;
+
     void setStickerTextShadow(float balance, float holder, float diamond, float number) {
+        if (hasCustomBgShadow) {
+            balance = Math.max(balance, 0.85f);
+            holder = Math.max(holder, 0.85f);
+            number = Math.max(number, 0.85f);
+        }
         number = Math.round(number * 20) / 20f;
         if (number != numberStickerShadow) {
             numberStickerShadow = number;

@@ -1103,10 +1103,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (LoginActivity.loadCurrentState(false, currentAccount).getInt("currentViewNum", 0) != 0) {
             return new LoginActivity();
         }
-        // Adding a second account - skip intro, show server picker directly
+        // Adding a second account - bind directly to PrivateGram server
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (a != currentAccount && UserConfig.getInstance(a).isClientActivated()) {
-                return new ServerSelectFragment();
+                return OwpengramServers.createLoginFragmentForAccount(currentAccount);
             }
         }
         // Fresh install - show intro; server picker is triggered from "Start Messaging"
@@ -1366,8 +1366,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         // fetchPublicKeyForAddress() inside AddServerFragment's own prefill
         // handles the "key missing, ask the server" case; nothing extra to
         // trigger from here.
-        presentFragment(new AddServerFragment(server, saved ->
-                Toast.makeText(LaunchActivity.this, "Server \"" + saved.name + "\" added", Toast.LENGTH_SHORT).show()));
+        Toast.makeText(LaunchActivity.this, "PrivateGram привязан к основному серверу", Toast.LENGTH_SHORT).show();
     }
 
     /** Shown when an owpg://addserver link is missing required fields or has an invalid port/key. */
@@ -6285,6 +6284,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private boolean firstAppUpdateCheck = true;
     public void checkAppUpdate(boolean force, Browser.Progress progress) {
+        if (ApplicationLoader.isStandaloneBuild()) {
+            PrivateGramUpdater.check(LaunchActivity.this, force);
+        }
         if (!ApplicationLoader.isStandaloneBuild() && !ApplicationLoader.isBetaBuild()) {
             return;
         }
@@ -6965,8 +6967,33 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return rightActionBarLayout;
     }
 
+    private static Utilities.Callback<android.net.Uri> pendingCardBgCallback;
+    public static final int CARD_BG_PICK_REQUEST_CODE = 9472;
+
+    public static void startCardBgPicker(Utilities.Callback<android.net.Uri> callback) {
+        if (instance == null || callback == null) return;
+        pendingCardBgCallback = callback;
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("image/*");
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            instance.startActivityForResult(Intent.createChooser(intent, "Фон карточки"), CARD_BG_PICK_REQUEST_CODE);
+        } catch (Throwable t) {
+            pendingCardBgCallback = null;
+            FileLog.e(t);
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == CARD_BG_PICK_REQUEST_CODE) {
+            Utilities.Callback<android.net.Uri> cb = pendingCardBgCallback;
+            pendingCardBgCallback = null;
+            if (cb != null && resultCode == RESULT_OK && data != null) {
+                cb.run(data.getData());
+            }
+            return;
+        }
         if (SharedConfig.passcodeHash.length() != 0 && SharedConfig.lastPauseTime != 0) {
             SharedConfig.lastPauseTime = 0;
             if (BuildVars.LOGS_ENABLED) {

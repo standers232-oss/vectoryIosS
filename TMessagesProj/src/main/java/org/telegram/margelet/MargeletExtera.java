@@ -209,7 +209,7 @@ public class MargeletExtera {
             if (parsed == null) {
                 return false;
             }
-            ask(context, parsed, text);
+            convert(context, parsed, text);
             return true;
         } catch (Throwable t) {
             FileLog.e(t);

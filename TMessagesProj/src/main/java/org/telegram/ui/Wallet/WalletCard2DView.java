@@ -6,10 +6,15 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -46,6 +51,20 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
 
     void setStickerStyle(float[] style) {
         gradientSurface.style = style;
+        projectedCard.invalidate();
+        gradientSurface.invalidate();
+        cardSurface.invalidate();
+    }
+
+    void setCustomThemeColors(int[] colors) {
+        gradientSurface.customColors = colors;
+        projectedCard.invalidate();
+        gradientSurface.invalidate();
+        cardSurface.invalidate();
+    }
+
+    void setCustomBackgroundBitmap(Bitmap bitmap) {
+        gradientSurface.customBitmap = bitmap;
         projectedCard.invalidate();
         gradientSurface.invalidate();
         cardSurface.invalidate();
@@ -696,6 +715,12 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
 
     private final class GradientSurface extends View {
         private float[] style;
+        private int[] customColors;
+        private Bitmap customBitmap;
+        private final Paint customPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint customScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Rect srcRect = new Rect();
+        private final RectF dstRect = new RectF(0, 0, 336f, 205f);
         GradientSurface(Context context) { super(context); }
         void setTilt(float x, float y) { invalidate(); }
         @Override protected void onDraw(Canvas canvas) {
@@ -704,6 +729,40 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
             canvas.scale(getWidth() / 336f, getHeight() / 205f);
             if (material != null) material.drawSurface(canvas, style);
             else canvas.drawColor(WalletGiftPalette.card2DEdgeTone(0xff088fee, style));
+            if (customColors != null && customColors.length >= 2) {
+                customPaint.setShader(new LinearGradient(0f, 0f, 336f, 205f, customColors[0], customColors[1], Shader.TileMode.CLAMP));
+                canvas.drawRect(0f, 0f, 336f, 205f, customPaint);
+                customPaint.setShader(null);
+            }
+            if (customBitmap != null && !customBitmap.isRecycled() && !backFacing) {
+                int bw = customBitmap.getWidth();
+                int bh = customBitmap.getHeight();
+                if (bw > 0 && bh > 0) {
+                    float cardAspect = 336f / 205f;
+                    float bmpAspect = bw / (float) bh;
+                    int sx = 0, sy = 0, sw = bw, sh = bh;
+                    if (bmpAspect > cardAspect) {
+                        sw = Math.round(bh * cardAspect);
+                        sx = (bw - sw) / 2;
+                    } else {
+                        sh = Math.round(bw / cardAspect);
+                        sy = (bh - sh) / 2;
+                    }
+                    srcRect.set(sx, sy, sx + sw, sy + sh);
+                    canvas.drawBitmap(customBitmap, srcRect, dstRect, customPaint);
+                    // Dual scrim so card balance/holder/number never blend into bright photos.
+                    customScrimPaint.setShader(null);
+                    customScrimPaint.setColor(0x4D000000);
+                    canvas.drawRect(dstRect, customScrimPaint);
+                    customScrimPaint.setShader(new LinearGradient(
+                            0f, 0f, 0f, 205f,
+                            new int[]{0x73000000, 0x24000000, 0xAD000000},
+                            new float[]{0f, 0.45f, 1f},
+                            Shader.TileMode.CLAMP));
+                    canvas.drawRect(dstRect, customScrimPaint);
+                    customScrimPaint.setShader(null);
+                }
+            }
             canvas.restoreToCount(save);
         }
     }

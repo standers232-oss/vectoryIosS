@@ -13751,7 +13751,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             aboutLinkCell.setTextAndValue(LocaleController.getString(R.string.UserBio), LocaleController.getString(R.string.UserBioDetail), false);
                             currentBio = null;
                         }
-                        aboutLinkCell.setMoreButtonDisabled(true);
+                        aboutLinkCell.setMoreButtonDisabled(false);
                     }
                     break;
                 case VIEW_TYPE_LINKED_COMMUNITY:
@@ -14636,7 +14636,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             }
                         }
                         if (freeAccount >= 0) {
-                            f.presentFragment(new ServerSelectFragment(freeAccount));
+                            f.presentFragment(org.telegram.owpengram.OwpengramServers.createLoginFragmentForAccount(freeAccount));
                         }
                     }).withLink("tg://settings/edit/add-account"),
                     // TODO:

@@ -17309,7 +17309,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     radialProgress.setColorKeys(Theme.key_chat_inLoader, Theme.key_chat_inLoaderSelected, Theme.key_chat_inMediaIcon, Theme.key_chat_inMediaIconSelected);
                 }
                 if (buttonState == -1) {
-                    return MediaActionDrawable.ICON_FILE;
+                    return isPluginDocument() ? MediaActionDrawable.ICON_PLUGIN : MediaActionDrawable.ICON_FILE;
                 } else if (buttonState == 0) {
                     return MediaActionDrawable.ICON_DOWNLOAD;
                 } else if (buttonState == 1) {
@@ -17330,7 +17330,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                 } else if (buttonState == -1) {
                     if (documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT) {
-                        return (drawPhotoImage && (currentPhotoObject != null || currentPhotoObjectThumb != null) && (photoImage.hasBitmapImage() || currentMessageObject.mediaExists() || currentMessageObject.attachPathExists)) ? MediaActionDrawable.ICON_NONE : MediaActionDrawable.ICON_FILE;
+                        return (drawPhotoImage && (currentPhotoObject != null || currentPhotoObjectThumb != null) && (photoImage.hasBitmapImage() || currentMessageObject.mediaExists() || currentMessageObject.attachPathExists)) ? MediaActionDrawable.ICON_NONE : (isPluginDocument() ? MediaActionDrawable.ICON_PLUGIN : MediaActionDrawable.ICON_FILE);
                     } else if (currentMessageObject.needDrawBluredPreview()) {
                         return MediaActionDrawable.ICON_FIRE;
                     } else if (hasEmbed) {
@@ -26616,6 +26616,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return layoutHeight;
     }
 
+    private boolean isPluginDocument() {
+        if (documentAttach == null) {
+            return false;
+        }
+        String name = FileLoader.getDocumentFileName(documentAttach);
+        if (name == null) {
+            return false;
+        }
+        String lower = name.toLowerCase(java.util.Locale.US);
+        return lower.endsWith(".plugin") || lower.endsWith(".pgplug") || lower.endsWith(".marp");
+    }
+
     @Override
     public boolean performAccessibilityAction(int action, Bundle arguments) {
         if (delegate != null && delegate.onAccessibilityAction(action, arguments)) {
@@ -26623,7 +26635,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if (action == AccessibilityNodeInfo.ACTION_CLICK) {
             int icon = getIconForCurrentState();
-            if (icon != MediaActionDrawable.ICON_NONE && icon != MediaActionDrawable.ICON_FILE) {
+            if (icon != MediaActionDrawable.ICON_NONE && icon != MediaActionDrawable.ICON_FILE && icon != MediaActionDrawable.ICON_PLUGIN) {
                 didPressButton(true, false);
             } else if (currentMessageObject.type == MessageObject.TYPE_PHONE_CALL) {
                 delegate.didPressOther(this, otherX, otherY);
@@ -27390,6 +27402,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     case MediaActionDrawable.ICON_PAUSE:
                         actionLabel = getString("AccActionPause", R.string.AccActionPause);
                         break;
+                    case MediaActionDrawable.ICON_PLUGIN:
                     case MediaActionDrawable.ICON_FILE:
                         actionLabel = getString("AccActionOpenFile", R.string.AccActionOpenFile);
                         break;

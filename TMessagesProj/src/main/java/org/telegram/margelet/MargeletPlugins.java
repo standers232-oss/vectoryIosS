@@ -132,8 +132,69 @@ public class MargeletPlugins {
                 if (file.exists()) {
                     icon = BitmapFactory.decodeFile(file.getAbsolutePath());
                 }
+                if (icon == null) {
+                    icon = extractIconFromCode(folder, file);
+                }
             }
             return icon;
+        }
+
+        private static Bitmap extractIconFromCode(File folder, File cacheFile) {
+            try {
+                File main = new File(folder, "main.py");
+                if (!main.exists() || main.length() > 256 * 1024) {
+                    return null;
+                }
+                String code = readAll(new java.io.FileInputStream(main));
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("(?m)^\\s*__icon__\\s*=\\s*([\"']{1,3})(.+?)\\1")
+                        .matcher(code);
+                if (!m.find()) {
+                    return null;
+                }
+                String val = m.group(2).trim();
+                if (val.isEmpty()) {
+                    return null;
+                }
+                if (val.startsWith("data:image")) {
+                    int comma = val.indexOf(',');
+                    if (comma >= 0) {
+                        val = val.substring(comma + 1).trim();
+                    }
+                }
+                if (val.startsWith("http://") || val.startsWith("https://")) {
+                    final String iconUrl = val;
+                    org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+                        try {
+                            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(iconUrl).openConnection();
+                            conn.setConnectTimeout(8000);
+                            conn.setReadTimeout(12000);
+                            if (conn.getResponseCode() == 200) {
+                                try (InputStream is = conn.getInputStream(); FileOutputStream out = new FileOutputStream(cacheFile)) {
+                                    byte[] buf = new byte[4096];
+                                    int n;
+                                    while ((n = is.read(buf)) > 0) out.write(buf, 0, n);
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                    return null;
+                }
+                if (val.length() > 32) {
+                    byte[] raw = android.util.Base64.decode(val, android.util.Base64.DEFAULT);
+                    Bitmap bmp = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+                    if (bmp != null) {
+                        try (FileOutputStream out = new FileOutputStream(cacheFile)) {
+                            bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+                        } catch (Throwable ignored) {
+                        }
+                        return bmp;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            return null;
         }
 
         public boolean enabled() {

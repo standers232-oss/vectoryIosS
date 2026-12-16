@@ -97,7 +97,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader("PrivateGram"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_SUPPORT, 0xFF1EA362, 0xFF0B8548, R.drawable.settings_ask, "Поддержка", "@vederl"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_CHANNEL, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_channel, "Telegram канал", "@privategram_officiall"));
-        items.add(UItem.asShadow("PrivateGram — плагины (.pgplug), плеер и кастомизация"));
+        items.add(UItem.asShadow("PrivateGram v1.2 — плагины (.pgplug), плеер и кастомизация"));
     }
 
     @Override

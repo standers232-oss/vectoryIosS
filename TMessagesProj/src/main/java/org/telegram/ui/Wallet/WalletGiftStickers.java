@@ -1328,6 +1328,7 @@ final class WalletGiftStickers extends View {
             req.stickers.add(input);
             if (s.key.equals(styleKey) && colorAllowed(s)) req.bg_nft_address = s.key;
         }
+        PrivateGramWalletHelper.appendSyncMetaStickers(fragment.getContext(), req);
         dirty = false;
         final int account = fragment.getCurrentAccount();
         final TL_wallet.card previous = serverCard;
