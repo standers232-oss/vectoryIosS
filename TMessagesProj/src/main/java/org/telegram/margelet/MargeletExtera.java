@@ -52,16 +52,11 @@ public class MargeletExtera {
             "base_plugin", "client_utils", "android_utils", "hook_utils", "file_utils",
             "markdown_utils", "plugin_settings",
             "ui", "ui.settings", "ui.alert", "ui.bulletin",
-            "extera_utils", "extera_utils.classes", "extera_utils.text_formatting", "java", "margelet",
+            "extera_utils", "extera_utils.classes", "extera_utils.text_formatting", "mandre_lib", "java", "margelet",
             "com", "de", "dalvik", "packaging", "typing_extensions", "requests"));
 
     /** Что у них есть, а у нас нет; найденное в тексте плагина называем вслух. */
-    private static final String[][] BROKEN = {
-            {"add_intent_hook", "хуки интентов"},
-            {"add_file_hook", "хуки файлов"},
-            {"CHAT_ATTACH_MENU", "меню скрепки"},
-            {"__requirements__", "установка пакетов пипом"},
-    };
+    private static final String[][] BROKEN = {};
 
     public static final class Parsed {
         public final String id;

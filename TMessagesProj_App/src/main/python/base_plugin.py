@@ -562,14 +562,46 @@ class BasePlugin:
     def remove_hook(self, name):
         self._м.error("снять хук запросов на ходу Margy не умеет; снимется после перезапуска")
 
-    def add_intent_hook(self, *args, **kwargs):
-        self._м.error("хуки интентов у Margy не открыты")
+    def add_intent_hook(self, callback=None, *args, **kwargs):
+        handler = callback if callable(callback) else getattr(self, "on_intent_hook", None)
+        if not callable(handler):
+            return
+        from client_utils import account_scope, get_selected_account
+
+        def _on_intent(intent):
+            номер = get_selected_account()
+            try:
+                with account_scope(номер):
+                    res = handler(intent)
+                if res is not None and _стратегия(res) == HookStrategy.CANCEL:
+                    return False
+            except Exception:
+                self._м.error(traceback.format_exc())
+            return None
+
+        self._м.on_intent(_on_intent)
 
     def remove_intent_hook(self, *args, **kwargs):
         pass
 
-    def add_file_hook(self, *args, **kwargs):
-        self._м.error("хуки файлов у Margy не открыты")
+    def add_file_hook(self, callback=None, *args, **kwargs):
+        handler = callback if callable(callback) else getattr(self, "on_file_hook", None)
+        if not callable(handler):
+            return
+        from client_utils import account_scope, get_selected_account
+
+        def _on_file(path, name, mime):
+            номер = get_selected_account()
+            try:
+                with account_scope(номер):
+                    res = handler(path, name, mime) if len(inspect.signature(handler).parameters) >= 3 else handler(path)
+                if res is not None and _стратегия(res) == HookStrategy.CANCEL:
+                    return False
+            except Exception:
+                self._м.error(traceback.format_exc())
+            return None
+
+        self._м.on_file(_on_file)
 
     def remove_file_hook(self, *args, **kwargs):
         pass

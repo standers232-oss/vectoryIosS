@@ -105,6 +105,8 @@ class Margelet:
         self._on_request = []
         self._on_answer = []
         self._on_update = []
+        self._on_intent = []
+        self._on_file = []
         self._buttons = {}
         self._actions = {}
         self._cancel_send = False
@@ -474,17 +476,16 @@ class Margelet:
         _Hooks.wantDeleted()
 
     def on_pin(self, call):
-        """Позвать, когда чат закрепляют или открепляют: call(чат, закрепляют).
-
-        Вернуть False — не закреплять. Это первая дверь не в переписку, а в
-        сам интерфейс приложения.
-
-        Приложение ждёт ответа, как и на отправке: пока обработчик думает,
-        человек смотрит на нажатую кнопку. Долгую работу отсюда уносить в
-        margelet.background.
-        """
         self._on_pin.append(call)
         _Hooks.wantPin()
+
+    def on_intent(self, call):
+        self._on_intent.append(call)
+        _Hooks.wantIntent()
+
+    def on_file(self, call):
+        self._on_file.append(call)
+        _Hooks.wantFile()
 
     def on_settings(self, call):
         """Позвать, когда человек поменял настройку: call(key, value)."""
@@ -696,6 +697,30 @@ def pinning(chat, pin):
     return True
 
 
+def intent_received(intent):
+    """Входящий Intent (tg:// и т.п.). True — обработано или отменено плагином."""
+    for margelet in list(_margelets.values()):
+        for call in list(margelet._on_intent):
+            try:
+                if call(intent) is False:
+                    return True
+            except Exception:
+                _Host.log(margelet.name, traceback.format_exc(), True)
+    return False
+
+
+def file_opened(path, name, mime):
+    """Открытие файла. True — перехвачено или отменено плагином."""
+    for margelet in list(_margelets.values()):
+        for call in list(margelet._on_file):
+            try:
+                if call(path, name, mime) is False:
+                    return True
+            except Exception:
+                _Host.log(margelet.name, traceback.format_exc(), True)
+    return False
+
+
 def menu_clicked(plugin_id, key, where, fragment, target):
     """Нажали строчку плагина в одном из меню.
 
@@ -738,6 +763,86 @@ def settings_changed(plugin_id, key, value):
             _Host.log(margelet.name, traceback.format_exc(), True)
 
 
+def _ensure_pypi_deps(folder, plugin_name):
+    """Устанавливает недостающие pure-Python пакеты из __requirements__ в _pypi_deps."""
+    import ast, os, re, urllib.request, zipfile
+    try:
+        main_path = os.path.join(folder, "main.py")
+        with open(main_path, "r", encoding="utf-8", errors="ignore") as f:
+            src = f.read(65536)
+        m = re.search(r"(?m)^\s*__requirements__\s*=\s*(.+)$", src)
+        if not m:
+            return
+        raw_val = m.group(1).strip()
+        try:
+            reqs = ast.literal_eval(raw_val)
+        except Exception:
+            return
+        if isinstance(reqs, str):
+            reqs = [x.strip() for x in re.split(r"[\s,]+", reqs) if x.strip()]
+        if not isinstance(reqs, (list, tuple)):
+            return
+
+        root = os.path.dirname(folder)
+        deps_dir = os.path.join(root, "_pypi_deps")
+        os.makedirs(deps_dir, exist_ok=True)
+        if deps_dir not in sys.path:
+            sys.path.insert(0, deps_dir)
+
+        visited = set()
+
+        def _install_one(spec, depth=0):
+            if depth > 2:
+                return
+            pkg = re.split(r"[<>=!~;\s\[]", str(spec).strip())[0].strip()
+            if not pkg or pkg.lower() in visited:
+                return
+            visited.add(pkg.lower())
+            mod_guess = pkg.replace("-", "_")
+            if mod_guess in sys.modules or os.path.isdir(os.path.join(deps_dir, mod_guess)) or os.path.isfile(os.path.join(deps_dir, mod_guess + ".py")):
+                return
+            try:
+                import importlib
+                if importlib.util.find_spec(mod_guess) is not None:
+                    return
+            except Exception:
+                pass
+            _Host.log(plugin_name, f"установка зависимости {pkg}...", False)
+            try:
+                with urllib.request.urlopen(f"https://pypi.org/pypi/{pkg}/json", timeout=15) as resp:
+                    meta = json.loads(resp.read().decode("utf-8"))
+                urls = meta.get("urls") or []
+                whl = next((u for u in urls if str(u.get("filename", "")).endswith("none-any.whl")), None)
+                if not whl:
+                    _Host.log(plugin_name, f"{pkg}: нужен нативный бинарник (не pure-Python), пропущен", True)
+                    return
+                tmp_whl = os.path.join(deps_dir, "_tmp.whl")
+                with urllib.request.urlopen(whl["url"], timeout=30) as wr, open(tmp_whl, "wb") as wf:
+                    wf.write(wr.read())
+                with zipfile.ZipFile(tmp_whl, "r") as zf:
+                    for member in zf.namelist():
+                        if ".." in member or member.startswith("/") or ".dist-info/" in member:
+                            continue
+                        zf.extract(member, deps_dir)
+                try:
+                    os.remove(tmp_whl)
+                except Exception:
+                    pass
+                requires_dist = (meta.get("info") or {}).get("requires_dist") or []
+                for sub in requires_dist[:8]:
+                    if "extra ==" in str(sub):
+                        continue
+                    _install_one(sub, depth + 1)
+                _Host.log(plugin_name, f"зависимость {pkg} установлена", False)
+            except Exception as ex:
+                _Host.log(plugin_name, f"ошибка установки {pkg}: {ex}", True)
+
+        for req in reqs:
+            _install_one(req, 0)
+    except Exception:
+        _Host.log(plugin_name, traceback.format_exc(), True)
+
+
 def run_plugin(plugin_id, name, folder):
     """Запускает main.py плагина. Ошибка плагина остаётся ошибкой плагина.
 
@@ -758,6 +863,7 @@ def run_plugin(plugin_id, name, folder):
     try:
         if folder not in sys.path:
             sys.path.insert(0, folder)
+        _ensure_pypi_deps(folder, name)
         spec = importlib.util.spec_from_file_location(
             "margelet_plugin_" + plugin_id, folder + "/main.py")
         module = importlib.util.module_from_spec(spec)

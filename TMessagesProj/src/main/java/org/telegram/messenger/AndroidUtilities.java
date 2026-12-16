@@ -4294,6 +4294,9 @@ public class AndroidUtilities {
                     && org.telegram.margelet.MargeletExtera.offerConvert(activity, f)) {
                 return true;
             }
+            if (!restrict && org.telegram.margelet.MargeletHooks.fileOpened(f, fileName, mimeType)) {
+                return true;
+            }
             String realMimeType = null;
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

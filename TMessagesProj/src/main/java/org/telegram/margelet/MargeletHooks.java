@@ -633,6 +633,46 @@ public class MargeletHooks {
         }
     }
 
+    private static volatile boolean wantsIntent;
+    private static volatile boolean wantsFile;
+
+    public static void wantIntent() {
+        wantsIntent = true;
+    }
+
+    public static void wantFile() {
+        wantsFile = true;
+    }
+
+    public static boolean intentReceived(android.content.Intent intent) {
+        if (!wantsIntent || intent == null) {
+            return false;
+        }
+        try {
+            final Object answer = MargeletPluginHost.pythonValue("intentReceived",
+                    new Class<?>[]{Object.class}, intent);
+            return answer instanceof Boolean && (Boolean) answer;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    public static boolean fileOpened(java.io.File file, String fileName, String mimeType) {
+        if (!wantsFile || file == null) {
+            return false;
+        }
+        try {
+            final Object answer = MargeletPluginHost.pythonValue("fileOpened",
+                    new Class<?>[]{String.class, String.class, String.class},
+                    file.getAbsolutePath(), fileName != null ? fileName : file.getName(), mimeType != null ? mimeType : "");
+            return answer instanceof Boolean && (Boolean) answer;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
     // --- сеть и экран ---
 
     /**

@@ -107,6 +107,18 @@ public class MargeletPython {
         return answer == null || answer.toBoolean();
     }
 
+    public static boolean intentReceived(Object intent) {
+        final PyObject host = Python.getInstance().getModule("margelet_host");
+        final PyObject answer = host.callAttr("intent_received", intent);
+        return answer != null && answer.toBoolean();
+    }
+
+    public static boolean fileOpened(String path, String name, String mime) {
+        final PyObject host = Python.getInstance().getModule("margelet_host");
+        final PyObject answer = host.callAttr("file_opened", path, name, mime);
+        return answer != null && answer.toBoolean();
+    }
+
     public static void run(String id, String name, String folder) {
         final PyObject host = Python.getInstance().getModule("margelet_host");
         host.callAttr("run_plugin", id, name, folder);
